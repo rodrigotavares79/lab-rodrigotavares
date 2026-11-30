@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
                COUNT(pa.id) FILTER (WHERE pa.status IS DISTINCT FROM 'Concluído')::int AS planos_abertos,
                COUNT(pa.id) FILTER (WHERE pa.status = 'Concluído' AND pa.auditoria_status = 'Conforme')::int AS planos_conformes
         FROM riscos r
-        JOIN projetos pr ON pr.id = r.projeto_id
+        LEFT JOIN projetos pr ON pr.id = r.projeto_id
         LEFT JOIN planos_acao pa ON pa.risco_id = r.id
         WHERE (${p}::int IS NULL OR r.projeto_id = ${p}::int)
         GROUP BY r.id, pr.nome

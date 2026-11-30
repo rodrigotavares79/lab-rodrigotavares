@@ -56,7 +56,7 @@ export async function listarKris(sql: any, filtro: { riscoId?: number | null; id
            ), '[]'::json) AS historico
     FROM kris k
     JOIN riscos r ON r.id = k.risco_id
-    JOIN projetos p ON p.id = r.projeto_id
+    LEFT JOIN projetos p ON p.id = r.projeto_id
     LEFT JOIN LATERAL (
       SELECT to_char(referencia, 'YYYY-MM-DD') AS referencia, valor, faixa
       FROM kri_medicoes WHERE kri_id = k.id ORDER BY referencia DESC LIMIT 1

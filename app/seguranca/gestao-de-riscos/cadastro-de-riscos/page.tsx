@@ -14,6 +14,7 @@ import ControlesCadastro, { type ControleCadastro } from "@/components/riscos/Co
 import { validarControlesCadastro } from "@/lib/controlesRisco";
 import CenariosSugeridos, { type CenarioCatalogo } from "@/components/riscos/CenariosSugeridos";
 import SolicitarProjeto from "@/components/riscos/SolicitarProjeto";
+import { SeletorLocalidade, SeletorUnidade } from "@/components/riscos/SeletoresEstrutura";
 import SeletorDono, { DONO_VAZIO, donoPreenchido, type ValorDono } from "@/components/riscos/SeletorDono";
 
 const NIVEIS = [
@@ -39,6 +40,7 @@ type OrigemAssessment = {
   gatilho: string;
 };
 type SistemaCritico = {
+  projeto?: string | null;
   id: number;
   nome: string;
   tipo?: string | null;
@@ -160,6 +162,9 @@ export default function CadastroDeRiscos() {
 
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [projetoId, setProjetoId] = useState("");
+  // B32: unidade organizacional obrigatória; localidade e projeto opcionais.
+  const [unidadeId, setUnidadeId] = useState("");
+  const [localidadeId, setLocalidadeId] = useState("");
   const [origem, setOrigem] = useState<OrigemAssessment | null>(null);
   const [origemErro, setOrigemErro] = useState<string | null>(null);
   const [voltarAssessment, setVoltarAssessment] = useState<OrigemAssessment | null>(null);
@@ -197,19 +202,16 @@ export default function CadastroDeRiscos() {
       .then((d) => {
         if (d.error) throw new Error(d.error);
         setOrigem({ ...d.origem, categoria: d.sugestao.categoria, gatilho: d.sugestao.gatilho });
-        setProjetoId(String(d.projetoId));
+        if (d.projetoId) setProjetoId(String(d.projetoId));
+        if (d.unidadeId) setUnidadeId(String(d.unidadeId));
+        if (d.localidadeId) setLocalidadeId(String(d.localidadeId));
         setCausa(d.sugestao.causa);
       })
       .catch((e) => setOrigemErro(e.message || "Não foi possível carregar a origem do assessment."));
   }, []);
 
   useEffect(() => {
-    if (!projetoId) {
-      setSistemas([]);
-      setSistemaCriticoId("");
-      return;
-    }
-    fetch(`/api/sistemas-criticos?projetoId=${projetoId}`)
+    fetch(projetoId ? `/api/sistemas-criticos?projetoId=${projetoId}` : "/api/sistemas-criticos")
       .then((r) => r.json())
       .then((d) => setSistemas(d.sistemas || []))
       .catch(() => setSistemas([]));
@@ -241,13 +243,19 @@ export default function CadastroDeRiscos() {
       setErro(controlesInvalidos);
       return;
     }
+    if (!unidadeId) {
+      setErro("Escolha a unidade organizacional do risco.");
+      return;
+    }
     if (!donoPreenchido(dono)) {
       setErro(dono.donoContatoId !== null ? "Escolha o ponto focal (Analista GRC) do risco." : "Escolha o dono do risco.");
       return;
     }
 
     const payload = {
-      projetoId,
+      projetoId: projetoId || null,
+      unidadeId,
+      localidadeId: localidadeId || null,
       categoria: formData.get("categoria"),
       causa,
       evento,
@@ -309,6 +317,8 @@ export default function CadastroDeRiscos() {
       setImpacto(0);
       setProbabilidade(0);
       setProjetoId("");
+      setUnidadeId("");
+      setLocalidadeId("");
       setSistemaCriticoId("");
       setDuracaoHoras(faixaVazia());
       setPercentualDegradacao({ min: "30", provavel: "30", max: "30" });
@@ -373,7 +383,7 @@ export default function CadastroDeRiscos() {
                 <div style={{ margin: "0.25rem 0" }}>{origem.area} · {origem.perguntaTexto}</div>
                 {origem.evidencia && <div className="text-muted" style={{ fontSize: "0.85rem" }}>Evidência: {origem.evidencia}</div>}
                 <p className="field-helper" style={{ margin: "0.4rem 0 0" }}>
-                  Projeto, categoria, causa e ponto de gatilho vieram da resposta; revise-os e descreva o evento e a
+                  Unidade, localidade, projeto, categoria, causa e ponto de gatilho vieram da resposta; revise-os e descreva o evento e a
                   consequência. Ao cadastrar, o risco fica vinculado à pergunta.{" "}
                   <a href={`/seguranca/gestao-de-riscos/assessments/${origem.assessmentId}`}>Voltar ao assessment sem cadastrar</a>
                 </p>
@@ -388,16 +398,18 @@ export default function CadastroDeRiscos() {
             <fieldset className="form-section">
               <legend>Identificação do Risco</legend>
               <div className="form-grid">
+                <SeletorUnidade id="unidade" valor={unidadeId} onChange={setUnidadeId} />
+                <SeletorLocalidade id="localidade" valor={localidadeId} onChange={setLocalidadeId} />
+
                 <div className="form-field">
-                  <label htmlFor="projeto">Projeto</label>
+                  <label htmlFor="projeto">Projeto (opcional)</label>
                   <select
                     id="projeto"
                     name="projeto"
                     value={projetoId}
                     onChange={(e) => setProjetoId(e.target.value)}
-                    required
                   >
-                    <option value="" disabled>Selecione</option>
+                    <option value="">Nenhum (risco sem projeto)</option>
                     {projetos.map((p) => (
                       <option key={p.id} value={p.id}>{p.nome}</option>
                     ))}
@@ -476,7 +488,7 @@ export default function CadastroDeRiscos() {
                   onDesligar={() => setCenarioCatalogo(null)}
                 />
 
-                <RiscosSemelhantes projetoId={projetoId} evento={evento} causa={causa} consequencia={consequencia} />
+                <RiscosSemelhantes projetoId={projetoId} unidadeId={unidadeId} evento={evento} causa={causa} consequencia={consequencia} />
 
                 <div className="form-field">
                   <label htmlFor="gatilho">Ponto de Gatilho</label>
@@ -626,7 +638,6 @@ export default function CadastroDeRiscos() {
                     id="sistemaCritico"
                     value={sistemaCriticoId}
                     onChange={(e) => setSistemaCriticoId(e.target.value)}
-                    disabled={!projetoId}
                   >
                     <option value="">Nenhum</option>
                     {sistemas.map((s) => (
@@ -634,20 +645,17 @@ export default function CadastroDeRiscos() {
                         {s.nome}
                         {s.tipo ? ` · ${s.tipo}` : ""}
                         {s.area_responsavel ? ` · ${s.area_responsavel}` : ""}
+                        {!projetoId && s.projeto ? ` · ${s.projeto}` : ""}
                       </option>
                     ))}
                   </select>
-                  {!projetoId ? (
-                    <p className="field-helper">Selecione um Projeto primeiro.</p>
-                  ) : (
-                    <p className="field-helper">
-                      Não está na lista?{" "}
-                      <a href="/seguranca/gestao-de-riscos/ativos-criticos" target="_blank" rel="noreferrer">
-                        Cadastre no inventário
-                      </a>{" "}
-                      e escolha o projeto de novo. Só ativos com custos geram a estimativa financeira.
-                    </p>
-                  )}
+                  <p className="field-helper">
+                    {projetoId ? "Ativos do projeto escolhido e ativos sem projeto." : "Todos os ativos do inventário."} Não está na lista?{" "}
+                    <a href="/seguranca/gestao-de-riscos/ativos-criticos" target="_blank" rel="noreferrer">
+                      Cadastre no inventário
+                    </a>{" "}
+                    e escolha o projeto de novo. Só ativos com custos geram a estimativa financeira.
+                  </p>
                 </div>
 
                 {sistemaSelecionadoTemCusto && (

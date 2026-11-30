@@ -14,7 +14,7 @@ export async function riscosDosCenarios(sql: any, cenarioId: number | null = nul
                AND a.valido_ate >= (now() AT TIME ZONE 'America/Sao_Paulo')::date
            ) AS aceito
     FROM riscos r
-    JOIN projetos p ON p.id = r.projeto_id
+    LEFT JOIN projetos p ON p.id = r.projeto_id
     WHERE r.cenario_id IS NOT NULL AND (${cenarioId}::int IS NULL OR r.cenario_id = ${cenarioId})
     ORDER BY p.nome, r.id
   `;

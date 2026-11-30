@@ -27,11 +27,13 @@ function hoje() {
 
 export default function RiscosSemelhantes({
   projetoId,
+  unidadeId = "",
   evento,
   causa,
   consequencia,
 }: {
   projetoId: string;
+  unidadeId?: string;
   evento: string;
   causa: string;
   consequencia: string;
@@ -47,7 +49,7 @@ export default function RiscosSemelhantes({
 
   // Busca com atraso de 600 ms depois da última tecla.
   useEffect(() => {
-    if (!projetoId || (evento.trim().length < 5 && causa.trim().length < 5)) {
+    if ((!projetoId && !unidadeId) || (evento.trim().length < 5 && causa.trim().length < 5)) {
       setLista([]);
       return;
     }
@@ -55,14 +57,14 @@ export default function RiscosSemelhantes({
       fetch("/api/riscos-semelhantes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projetoId: Number(projetoId), evento, causa, consequencia }),
+        body: JSON.stringify({ projetoId: projetoId ? Number(projetoId) : null, unidadeId: unidadeId ? Number(unidadeId) : null, evento, causa, consequencia }),
       })
         .then((r) => r.json())
         .then((d) => setLista(d.semelhantes || []))
         .catch(() => setLista([]));
     }, 600);
     return () => clearTimeout(t);
-  }, [projetoId, evento, causa, consequencia]);
+  }, [projetoId, unidadeId, evento, causa, consequencia]);
 
   function escolher(s: Semelhante) {
     setErro(null);
@@ -120,7 +122,7 @@ export default function RiscosSemelhantes({
     <div className="form-field form-field-wide">
       <div className="dash-panel" style={{ margin: 0 }}>
         <div className="dash-panel-header">
-          {lista.length === 1 ? "1 risco parecido" : `${lista.length} riscos parecidos`} neste projeto
+          {lista.length === 1 ? "1 risco parecido" : `${lista.length} riscos parecidos`} {projetoId ? "neste projeto" : "nesta unidade"}
         </div>
         <div className="dash-panel-body">
           <p className="field-helper" style={{ marginTop: 0 }}>

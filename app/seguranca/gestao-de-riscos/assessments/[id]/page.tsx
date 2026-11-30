@@ -15,6 +15,7 @@ import {
   type Pergunta,
 } from "@/lib/assessmentRegras";
 import s from "../assessments.module.css";
+import { SeletorLocalidade, SeletorUnidade } from "@/components/riscos/SeletoresEstrutura";
 
 // B28 · Um assessment: cabeçalho, progresso e maturidade por área, fluxo de
 // revisão e o questionário. Cada resposta é gravada sozinha (botão na hora,
@@ -28,8 +29,13 @@ type Assessment = {
   codigo: string;
   titulo: string;
   tipo: string;
-  projeto_id: number;
-  projeto: string;
+  projeto_id: number | null;
+  projeto: string | null;
+  unidade_id: number | null;
+  unidade: string | null;
+  unidade_sigla: string | null;
+  localidade_id: number | null;
+  localidade: string | null;
   escopo: string;
   objetivo: string | null;
   areas: string[];
@@ -78,7 +84,7 @@ export default function AssessmentDetalhe() {
   const [devolvendo, setDevolvendo] = useState(false);
   const [msg, setMsg] = useState<{ texto: string; ok: boolean } | null>(null);
   const [agindo, setAgindo] = useState(false);
-  const [edicao, setEdicao] = useState<null | { titulo: string; tipo: string; projetoId: string; escopo: string; objetivo: string; dataInicio: string; areas: string[] }>(null);
+  const [edicao, setEdicao] = useState<null | { titulo: string; tipo: string; projetoId: string; unidadeId: string; localidadeId: string; escopo: string; objetivo: string; dataInicio: string; areas: string[] }>(null);
   const [projetos, setProjetos] = useState<{ id: number; nome: string }[]>([]);
   const timers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
   const naoGravadas = useRef(new Set<number>());
@@ -207,7 +213,7 @@ export default function AssessmentDetalhe() {
 
   function abrirEdicao() {
     if (!a) return;
-    setEdicao({ titulo: a.titulo, tipo: a.tipo, projetoId: String(a.projeto_id), escopo: a.escopo, objetivo: a.objetivo ?? "", dataInicio: a.data_inicio ?? "", areas: [...a.areas] });
+    setEdicao({ titulo: a.titulo, tipo: a.tipo, projetoId: a.projeto_id ? String(a.projeto_id) : "", unidadeId: a.unidade_id ? String(a.unidade_id) : "", localidadeId: a.localidade_id ? String(a.localidade_id) : "", escopo: a.escopo, objetivo: a.objetivo ?? "", dataInicio: a.data_inicio ?? "", areas: [...a.areas] });
     fetch("/api/projetos").then((r) => r.json()).then((d) => setProjetos((d.projetos || []).filter((p: any) => p.ativo || p.id === a.projeto_id))).catch(() => setProjetos([]));
   }
 
@@ -269,7 +275,7 @@ export default function AssessmentDetalhe() {
             <div style={{ maxWidth: "48rem" }}>
               <h1>{a.titulo}</h1>
               <p className="text-muted" style={{ margin: "0.25rem 0 0" }}>
-                <strong style={{ color: COR_STATUS[a.status] }}>{a.status}</strong> · {a.tipo} · {a.projeto} · conduzido por {a.analista_nome || a.analista_email}
+                <strong style={{ color: COR_STATUS[a.status] }}>{a.status}</strong> · {a.tipo} · {a.unidade ? `${a.unidade}${a.unidade_sigla ? ` (${a.unidade_sigla})` : ""}` : "sem unidade definida"}{a.localidade ? ` · ${a.localidade}` : ""}{a.projeto ? ` · ${a.projeto}` : ""} · conduzido por {a.analista_nome || a.analista_email}
                 {a.data_inicio && <> · início {dataBr(a.data_inicio)}</>}
                 {a.status === "Concluído" && <> · concluído em {dataBr(a.concluido_em)}, revisado por {a.revisor_nome}</>}
               </p>
@@ -310,10 +316,13 @@ export default function AssessmentDetalhe() {
                       {TIPOS_ASSESSMENT.map((t) => <option key={t} value={t}>{t}</option>)}
                     </select>
                   </div>
+                  <SeletorUnidade id="edUnidade" valor={edicao.unidadeId} onChange={(v) => setEdicao((e) => e && { ...e, unidadeId: v })} />
+                  <SeletorLocalidade id="edLocalidade" valor={edicao.localidadeId} onChange={(v) => setEdicao((e) => e && { ...e, localidadeId: v })} />
                   <div className="form-field">
-                    <label htmlFor="edProjeto">Projeto</label>
+                    <label htmlFor="edProjeto">Projeto (opcional)</label>
                     <select id="edProjeto" value={edicao.projetoId} onChange={(e) => setEdicao({ ...edicao, projetoId: e.target.value })}>
-                      {projetos.length === 0 && <option value={edicao.projetoId}>{a.projeto}</option>}
+                      <option value="">Nenhum</option>
+                      {projetos.length === 0 && edicao.projetoId && <option value={edicao.projetoId}>{a.projeto}</option>}
                       {projetos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
                     </select>
                   </div>

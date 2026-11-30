@@ -35,9 +35,11 @@ export async function perguntasDoAssessment(sql: Sql, assessmentId: number, area
 
 export async function carregarAssessment(sql: Sql, id: number) {
   const [a] = await sql`
-    SELECT a.*, p.nome AS projeto,
+    SELECT a.*, p.nome AS projeto, uo.nome AS unidade, uo.sigla AS unidade_sigla, lo.nome AS localidade,
            to_char(a.data_inicio, 'YYYY-MM-DD') AS data_inicio
-    FROM assessments a JOIN projetos p ON p.id = a.projeto_id
+    FROM assessments a LEFT JOIN projetos p ON p.id = a.projeto_id
+    LEFT JOIN unidades_organizacionais uo ON uo.id = a.unidade_id
+    LEFT JOIN localidades lo ON lo.id = a.localidade_id
     WHERE a.id = ${id}
   `;
   if (!a) return null;
@@ -81,7 +83,7 @@ export async function origemRiscoAssessment(sql: Sql, assessmentId: unknown, per
   const pId = Number(perguntaId);
   if (!Number.isInteger(aId) || aId <= 0 || !Number.isInteger(pId) || pId <= 0) return { erro: "Origem do assessment inválida." } as const;
   const [linha] = await sql`
-    SELECT a.id AS assessment_id, a.codigo AS assessment_codigo, a.status, a.areas, a.projeto_id,
+    SELECT a.id AS assessment_id, a.codigo AS assessment_codigo, a.status, a.areas, a.projeto_id, a.unidade_id, a.localidade_id,
            p.id AS pergunta_id, p.codigo, p.area, p.texto, p.tipo,
            r.resposta, r.descritivo, r.evidencia
     FROM assessments a

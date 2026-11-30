@@ -11,6 +11,8 @@ import { sqlAuditado } from "@/lib/sqlAuditado";
 import { LIMITE_EMAILS_POR_HORA, podeEnviarConfirmacao } from "@/lib/levantadoPor";
 import { exigirPermissao } from "@/lib/riscosAuth";
 import { origemRiscoAssessment } from "@/lib/assessmentServidor";
+import { conferirEstrutura } from "@/lib/estruturaServidor";
+import { ativoCompativel } from "@/lib/estruturaRegras";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +50,9 @@ export async function POST(request: NextRequest) {
     const data = await request.json();
 
     const {
-      projetoId,
+      projetoId: projetoIdBruto,
+      unidadeId: unidadeIdBruto,
+      localidadeId: localidadeIdBruto,
       categoria,
       causa,
       evento,
@@ -83,9 +87,6 @@ export async function POST(request: NextRequest) {
     const levantadoPor = guarda.usuario.email;
     if (!levantadoPor) {
       return NextResponse.json({ error: "Seu usuário não tem e-mail cadastrado." }, { status: 400 });
-    }
-    if (!projetoId) {
-      return NextResponse.json({ error: "Projeto é obrigatório." }, { status: 400 });
     }
     // B13: cenário estruturado obrigatório (o título do risco sai dele).
     const limpar = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
@@ -126,10 +127,11 @@ export async function POST(request: NextRequest) {
 
     const sql = sqlAuditado(guarda.usuario);
 
-    // B29: projeto inativo não recebe riscos novos.
-    const [projetoAtivo] = await sql`SELECT ativo FROM projetos WHERE id = ${projetoId}`;
-    if (!projetoAtivo) return NextResponse.json({ error: "Projeto não encontrado." }, { status: 404 });
-    if (!projetoAtivo.ativo) return NextResponse.json({ error: "Este projeto está inativo e não recebe riscos novos." }, { status: 409 });
+    // B32: unidade organizacional obrigatória; localidade e projeto opcionais
+    // (B29: projeto inativo não recebe riscos novos).
+    const estrutura = await conferirEstrutura(sql, { unidadeId: unidadeIdBruto, localidadeId: localidadeIdBruto, projetoId: projetoIdBruto }, { exigirUnidade: true });
+    if ("erro" in estrutura) return NextResponse.json({ error: estrutura.erro }, { status: 400 });
+    const { projetoId, unidadeId, localidadeId } = estrutura;
 
     // B28: risco nascido de uma resposta Não/Parcial de um assessment. Confere
     // antes de gravar o risco, para não deixar risco sem o vínculo pedido.
@@ -151,7 +153,7 @@ export async function POST(request: NextRequest) {
         FROM sistemas_criticos WHERE id = ${sistemaCriticoId}
       `;
       const linhaAtivo: any = sistemaRows[0];
-      if (!linhaAtivo || Number(linhaAtivo.projeto_id) !== Number(projetoId) || !linhaAtivo.ativo) {
+      if (!linhaAtivo || !ativoCompativel(projetoId, linhaAtivo.projeto_id) || !linhaAtivo.ativo) {
         return NextResponse.json({ error: "Ativo ou processo inválido para este projeto." }, { status: 400 });
       }
       sistemaNome = linhaAtivo.nome;
@@ -194,13 +196,16 @@ export async function POST(request: NextRequest) {
     const nivelInerente = impacto && probabilidade ? nivelRisco(probabilidade, impacto) : null;
 
     // ---- Gravação no banco ----
-    const projetoRows = await sql`SELECT nome FROM projetos WHERE id = ${projetoId}`;
+    const projetoRows = projetoId ? await sql`SELECT nome FROM projetos WHERE id = ${projetoId}` : [];
     const projetoNome = projetoRows[0]?.nome ?? "—";
+    const [unidadeRow] = await sql`SELECT nome FROM unidades_organizacionais WHERE id = ${unidadeId}`;
+    const localidadeRows = localidadeId ? await sql`SELECT nome FROM localidades WHERE id = ${localidadeId}` : [];
+    const localidadeNome = localidadeRows[0]?.nome ?? "Corporativo";
 
     const riscoCriado = await sql`
       INSERT INTO riscos (
         sem_controles, sem_controles_justificativa, sem_controles_por_email, sem_controles_em,
-        projeto_id, categoria, causa, evento, consequencia, cenario_id, dono_email, dono_nome, dono_contato_id,
+        projeto_id, unidade_id, localidade_id, categoria, causa, evento, consequencia, cenario_id, dono_email, dono_nome, dono_contato_id,
         ponto_focal_email, ponto_focal_nome, gatilho, resultado_potencial, levantado_por,
         data_levantamento, fonte, impacto, probabilidade, matrix_score,
         nivel_inicial, impacto_qualitativo, nivel_projetado,
@@ -219,7 +224,7 @@ export async function POST(request: NextRequest) {
         ${semControles && listaControles.length === 0 ? String(semControlesJustificativa).trim().slice(0, 2000) : null},
         ${semControles && listaControles.length === 0 ? guarda.usuario.email : null},
         ${semControles && listaControles.length === 0 ? new Date().toISOString() : null},
-        ${projetoId}, ${categoria || null}, ${cenario.causa}, ${cenario.evento}, ${cenario.consequencia}, ${cenarioCatalogoId}, ${dono.dono_email}, ${dono.dono_nome}, ${dono.dono_contato_id},
+        ${projetoId}, ${unidadeId}, ${localidadeId}, ${categoria || null}, ${cenario.causa}, ${cenario.evento}, ${cenario.consequencia}, ${cenarioCatalogoId}, ${dono.dono_email}, ${dono.dono_nome}, ${dono.dono_contato_id},
         ${dono.ponto_focal_email}, ${dono.ponto_focal_nome}, ${gatilho || null}, ${resultado || null}, ${levantadoPor},
         ${dataLevantamento || null}, ${fonte || null}, ${impacto || null}, ${probabilidade || null},
         ${matrixScore || null}, ${nivelInerente}, ${nivelInerente}, ${nivelInerente},
@@ -263,6 +268,8 @@ export async function POST(request: NextRequest) {
 
     async function enviarConfirmacao(): Promise<{ enviado: boolean; para: string; aviso?: string }> {
       const linhas: [string, string][] = [
+        ["Unidade organizacional", unidadeRow?.nome ?? "—"],
+        ["Localidade", localidadeNome],
         ["Projeto", projetoNome],
         ["Categoria do Risco", categoria || "—"],
         ["Risco", montarTituloRisco(cenario) || "—"],

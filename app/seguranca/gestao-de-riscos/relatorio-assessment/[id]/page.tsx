@@ -24,7 +24,10 @@ type Dados = {
     codigo: string;
     titulo: string;
     tipo: string;
-    projeto: string;
+    projeto: string | null;
+    unidade?: string | null;
+    unidade_sigla?: string | null;
+    localidade?: string | null;
     escopo: string;
     objetivo: string | null;
     areas: string[];
@@ -124,7 +127,7 @@ export default function RelatorioAssessment() {
             <span className="report-brand">Rodrigo Tavares — Gestão de Riscos de TI</span>
             <h1>Relatório de Assessment de Segurança</h1>
             <div className="report-subtitle">{a.codigo} · {a.titulo}</div>
-            <div className="report-subtitle">{a.tipo} · Projeto: {a.projeto}</div>
+            <div className="report-subtitle">{a.tipo} · Unidade: {a.unidade ? `${a.unidade}${a.unidade_sigla ? ` (${a.unidade_sigla})` : ""}` : "não definida"}{a.localidade ? ` · Localidade: ${a.localidade}` : ""}{a.projeto ? ` · Projeto: ${a.projeto}` : ""}</div>
           </div>
           <div className="report-meta">
             <strong>Situação</strong>

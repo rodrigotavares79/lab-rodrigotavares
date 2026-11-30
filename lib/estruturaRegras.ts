@@ -140,3 +140,74 @@ export function validarSolicitacaoCadastro(
   if (d.cadastro === "localidade" && d.uf && !UFS.includes(String(d.uf).toUpperCase() as any)) return "UF inválida.";
   return null;
 }
+
+// ---- B32 · unidade, localidade e projeto nos cadastros ----
+
+/** Ativo e risco combinam se algum dos dois não tem projeto ou se o projeto é o mesmo. */
+export function ativoCompativel(riscoProjetoId: number | null | undefined, ativoProjetoId: number | null | undefined): boolean {
+  if (riscoProjetoId === null || riscoProjetoId === undefined || ativoProjetoId === null || ativoProjetoId === undefined) return true;
+  return Number(riscoProjetoId) === Number(ativoProjetoId);
+}
+
+/** Converte o id vindo do formulário: vazio vira null; texto não numérico vira NaN. */
+export function idOpcional(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : NaN;
+}
+
+/**
+ * Confere unidade, localidade e projeto escolhidos num cadastro.
+ * `ativos*` são os registros que existem e estão ativos; `atuais` são os que
+ * o registro já tinha (podem estar inativos, então são aceitos de novo).
+ */
+export function validarEstrutura(
+  d: { unidadeId: unknown; localidadeId: unknown; projetoId: unknown },
+  o: { exigirUnidade: boolean; unidadesAtivas: number[]; localidadesAtivas: number[]; projetosAtivos: number[]; atuais?: { unidadeId?: number | null; localidadeId?: number | null; projetoId?: number | null } },
+): string | null {
+  const u = idOpcional(d.unidadeId), l = idOpcional(d.localidadeId), p = idOpcional(d.projetoId);
+  if (Number.isNaN(u) || Number.isNaN(l) || Number.isNaN(p)) return "Unidade, localidade ou projeto inválido.";
+  const a = o.atuais ?? {};
+  if (u === null && o.exigirUnidade) return "Unidade organizacional é obrigatória.";
+  if (u !== null && u !== a.unidadeId && !o.unidadesAtivas.includes(u)) return "Unidade organizacional não encontrada ou inativa.";
+  if (l !== null && l !== a.localidadeId && !o.localidadesAtivas.includes(l)) return "Localidade não encontrada ou inativa.";
+  if (p !== null && p !== a.projetoId && !o.projetosAtivos.includes(p)) return "Projeto não encontrado ou inativo.";
+  return null;
+}
+
+/**
+ * Filtro por unidade das listas: "" = todas, "sem" = sem unidade, ou o id de
+ * uma unidade (vale também para as que estão abaixo dela).
+ */
+export function correspondeUnidade(filtro: string, unidadeId: number | null | undefined, unidades: Unidade[]): boolean {
+  if (!filtro) return true;
+  if (filtro === "sem") return unidadeId === null || unidadeId === undefined;
+  if (unidadeId === null || unidadeId === undefined) return false;
+  return unidadeEDescendentes(Number(filtro), unidades).includes(Number(unidadeId));
+}
+
+/**
+ * Acha a unidade escrita numa planilha: pela sigla, pelo nome ou pelo caminho
+ * ("DTI > GINF > Redes"). Só unidades ativas. Nome repetido em lugares
+ * diferentes da árvore pede a sigla ou o caminho.
+ */
+export function acharUnidadePorTexto(texto: string, unidades: Unidade[]): { id: number } | { erro: string } {
+  const sem = (s: unknown) => chaveNome(String(s ?? ""));
+  const partes = String(texto ?? "").split(/\s*(?:>|›|\/)\s*/).map((p) => p.trim()).filter(Boolean);
+  if (partes.length === 0) return { erro: "Unidade organizacional não informada." };
+  const ativas = unidades.filter((u) => u.ativo);
+  const bate = (u: Unidade, t: string) => sem(u.nome) === sem(t) || (!!u.sigla && sem(u.sigla) === sem(t));
+  let cands = ativas.filter((u) => bate(u, partes[partes.length - 1]));
+  // Confere os níveis de cima do caminho, do mais próximo ao mais distante.
+  for (let k = partes.length - 2; k >= 0 && cands.length > 1; k--) {
+    const subir = partes.length - 1 - k;
+    cands = cands.filter((u) => {
+      let atual: Unidade | undefined = u;
+      for (let i = 0; i < subir && atual; i++) atual = unidades.find((x) => x.id === atual!.pai_id);
+      return !!atual && bate(atual, partes[k]);
+    });
+  }
+  if (cands.length === 0) return { erro: `Unidade "${texto}" não encontrada ou inativa.` };
+  if (cands.length > 1) return { erro: `Há mais de uma unidade "${partes[partes.length - 1]}": use a sigla ou o caminho (ex.: "Diretoria > Gerência > Área").` };
+  return { id: cands[0].id };
+}

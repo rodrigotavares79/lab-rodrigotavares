@@ -12,7 +12,7 @@ type Ativo = { id: number; nome: string; tipo: string | null; area_responsavel: 
 
 type Props = {
   riscoId: number;
-  projetoId: number;
+  projetoId: number | null;
   donoEmail: string | null;
   donoNome: string | null;
   donoContatoId: number | null;
@@ -52,7 +52,7 @@ export default function ResponsabilidadeRisco(p: Props) {
 
   useEffect(() => {
     if (!editando) return;
-    fetch(`/api/sistemas-criticos?projetoId=${p.projetoId}`)
+    fetch(p.projetoId ? `/api/sistemas-criticos?projetoId=${p.projetoId}` : "/api/sistemas-criticos")
       .then((r) => r.json())
       .then((d) => setAtivos(d.sistemas || []))
       .catch(() => setAtivos([]));

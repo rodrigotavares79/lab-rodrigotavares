@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
           COUNT(a.id) FILTER (WHERE a.status = 'Concluído')::int AS acoes_concluidas
         FROM planos_acao pa
         JOIN riscos r ON r.id = pa.risco_id
-        JOIN projetos pr ON pr.id = r.projeto_id
+        LEFT JOIN projetos pr ON pr.id = r.projeto_id
         LEFT JOIN acoes a ON a.plano_acao_id = pa.id
         GROUP BY pa.id, r.id, pr.id
       )

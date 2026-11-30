@@ -8,12 +8,16 @@ import { exigirPermissao } from "@/lib/riscosAuth";
 import { validarCenario } from "@/lib/cenarioRisco";
 import { MSG_SEM_DONO, ativoTemCusto } from "@/lib/ativosCriticos";
 import { resolverPontoFocal } from "@/lib/donoRisco";
+import { acharUnidadePorTexto, ativoCompativel, type Unidade } from "@/lib/estruturaRegras";
+import { escopoDuplicidade } from "@/lib/semelhancaRisco";
 
 export const dynamic = "force-dynamic";
 
 const MAX_LINHAS = 500;
 
 type LinhaCsv = {
+  unidade?: string;
+  localidade?: string;
   projeto?: string;
   categoria?: string;
   causa?: string;
@@ -96,24 +100,28 @@ export async function POST(request: NextRequest) {
       projetoRows.map((p: any) => [normalizarTexto(String(p.nome)), p.id])
     );
 
-    const sistemaRows = await sql`
+    const sistemaRows = (await sql`
       SELECT id, projeto_id, nome, custo_indisponibilidade_hora, custo_restauracao_hora_homem
       FROM sistemas_criticos
       WHERE ativo
-    `;
-    const sistemaPorProjetoNome = new Map<string, any>(
-      sistemaRows.map((s: any) => [`${s.projeto_id}::${normalizarTexto(String(s.nome))}`, s])
-    );
+    `) as any[];
+
+    // B32: unidade organizacional obrigatória (sigla, nome ou caminho);
+    // localidade opcional (em branco = corporativo); projeto opcional.
+    const unidades = (await sql`SELECT id, nome, sigla, nivel, pai_id, ativo FROM unidades_organizacionais`) as Unidade[];
+    const localidadeRows = await sql`SELECT id, nome FROM localidades WHERE ativo`;
+    const localidadePorNome = new Map<string, number>(localidadeRows.map((l: any) => [normalizarTexto(String(l.nome)), l.id]));
 
     // Riscos já existentes no banco, para detectar suspeita de duplicidade.
-    // Critério (B13): mesmo Projeto + mesmo Evento + mesma Causa (normalizados).
-    const chaveCenario = (projetoId: unknown, evento: unknown, causa: unknown) =>
-      `${projetoId}::${normalizarTexto(String(evento ?? ""))}::${normalizarTexto(String(causa ?? ""))}`;
+    // Critério (B13): mesmo Projeto (B32: ou, sem projeto, mesma unidade) +
+    // mesmo Evento + mesma Causa (normalizados).
+    const chaveCenario = (escopo: { projeto_id: number | null; unidade_id: number | null }, evento: unknown, causa: unknown) =>
+      `${escopoDuplicidade(escopo)}::${normalizarTexto(String(evento ?? ""))}::${normalizarTexto(String(causa ?? ""))}`;
     const riscosExistentes = await sql`
-      SELECT projeto_id, evento, causa FROM riscos WHERE evento IS NOT NULL AND causa IS NOT NULL
+      SELECT projeto_id, unidade_id, evento, causa FROM riscos WHERE evento IS NOT NULL AND causa IS NOT NULL
     `;
     const chavesExistentes = new Set<string>(
-      riscosExistentes.map((r: any) => chaveCenario(r.projeto_id, r.evento, r.causa))
+      riscosExistentes.map((r: any) => chaveCenario(r, r.evento, r.causa))
     );
     // chaves já usadas dentro deste próprio arquivo (linha anterior do mesmo CSV)
     const chavesNoBatch = new Set<string>();
@@ -136,14 +144,26 @@ export async function POST(request: NextRequest) {
       const projetoNome = (linha.projeto || "").trim();
       const resolvido = resolverLevantadoPorImportacao(linha.levantadoPor, emailsDoSistema, guarda.usuario.email);
 
-      if (!projetoNome) {
-        erros.push({ linha: numeroLinha, motivo: "Projeto não informado." });
+      const unidadeAchada = acharUnidadePorTexto(linha.unidade || "", unidades);
+      if ("erro" in unidadeAchada) {
+        erros.push({ linha: numeroLinha, motivo: unidadeAchada.erro });
         return;
       }
-      const projetoId = projetoPorNome.get(normalizarTexto(projetoNome));
-      if (!projetoId) {
-        erros.push({ linha: numeroLinha, motivo: `Projeto "${projetoNome}" não encontrado.` });
+      const unidadeId = unidadeAchada.id;
+      const localidadeNome = (linha.localidade || "").trim();
+      const corporativo = !localidadeNome || normalizarTexto(localidadeNome) === "corporativo";
+      const localidadeId = corporativo ? null : localidadePorNome.get(normalizarTexto(localidadeNome)) ?? null;
+      if (!corporativo && !localidadeId) {
+        erros.push({ linha: numeroLinha, motivo: `Localidade "${localidadeNome}" não encontrada ou inativa.` });
         return;
+      }
+      let projetoId: number | null = null;
+      if (projetoNome) {
+        projetoId = projetoPorNome.get(normalizarTexto(projetoNome)) ?? null;
+        if (!projetoId) {
+          erros.push({ linha: numeroLinha, motivo: `Projeto "${projetoNome}" não encontrado.` });
+          return;
+        }
       }
 
       // B13: cenário estruturado obrigatório (causa, evento, consequência).
@@ -212,11 +232,21 @@ export async function POST(request: NextRequest) {
       let sistema: any = null;
       const sistemaNome = (linha.sistemaCritico || "").trim();
       if (sistemaNome) {
-        sistema = sistemaPorProjetoNome.get(`${projetoId}::${normalizarTexto(sistemaNome)}`);
-        if (!sistema) {
+        const mesmos = sistemaRows.filter(
+          (s) => normalizarTexto(String(s.nome)) === normalizarTexto(sistemaNome) && ativoCompativel(projetoId, s.projeto_id)
+        );
+        // Com projeto, prefere o ativo do próprio projeto; sem, só aceita nome único.
+        const doProjeto = projetoId ? mesmos.filter((s) => s.projeto_id === projetoId) : [];
+        sistema = doProjeto.length === 1 ? doProjeto[0] : mesmos.length === 1 ? mesmos[0] : null;
+        if (!sistema && mesmos.length > 1) {
           avisos.push({
             linha: numeroLinha,
-            motivo: `Ativo ou processo "${sistemaNome}" não encontrado no inventário do projeto — risco importado sem ativo e sem cálculo financeiro.`,
+            motivo: `Há mais de um ativo "${sistemaNome}" no inventário — informe o Projeto na linha. Risco importado sem ativo.`,
+          });
+        } else if (!sistema) {
+          avisos.push({
+            linha: numeroLinha,
+            motivo: `Ativo ou processo "${sistemaNome}" não encontrado no inventário — risco importado sem ativo e sem cálculo financeiro.`,
           });
         }
       }
@@ -248,12 +278,12 @@ export async function POST(request: NextRequest) {
       // deste mesmo arquivo. Se o usuário já confirmou esta linha numa segunda
       // chamada (confirmarLinhas), a suspeita é ignorada e a linha é inserida.
       {
-        const chave = chaveCenario(projetoId, cenario.evento, cenario.causa);
+        const chave = chaveCenario({ projeto_id: projetoId, unidade_id: unidadeId }, cenario.evento, cenario.causa);
         const suspeita = chavesExistentes.has(chave) || chavesNoBatch.has(chave);
         if (suspeita && !confirmarLinhas.has(numeroLinha)) {
           suspeitas.push({
             linha: numeroLinha,
-            motivo: `Já existe um risco com o mesmo Projeto, Evento e Causa ("${cenario.evento}"). Confirme se quer importar mesmo assim.`,
+            motivo: `Já existe um risco com o mesmo ${projetoId ? "Projeto" : "Unidade"}, Evento e Causa ("${cenario.evento}"). Confirme se quer importar mesmo assim.`,
           });
           return;
         }
@@ -262,6 +292,8 @@ export async function POST(request: NextRequest) {
 
       paraInserir.push({
         projetoId,
+        unidadeId,
+        localidadeId,
         categoria: linha.categoria || null,
         causa: cenario.causa,
         evento: cenario.evento,
@@ -292,7 +324,7 @@ export async function POST(request: NextRequest) {
     for (const r of paraInserir) {
       await sql`
         INSERT INTO riscos (
-          projeto_id, categoria, causa, evento, consequencia, dono_email, dono_nome, dono_contato_id, ponto_focal_email, ponto_focal_nome,
+          projeto_id, unidade_id, localidade_id, categoria, causa, evento, consequencia, dono_email, dono_nome, dono_contato_id, ponto_focal_email, ponto_focal_nome,
           gatilho, resultado_potencial, levantado_por,
           data_levantamento, fonte, impacto, probabilidade, matrix_score,
           nivel_inicial, impacto_qualitativo, nivel_projetado,
@@ -301,7 +333,7 @@ export async function POST(request: NextRequest) {
           impacto_critico_indisponibilidade, impacto_critico_restauracao, impacto_critico_total,
           impacto_alto_indisponibilidade, impacto_alto_restauracao, impacto_alto_total
         ) VALUES (
-          ${r.projetoId}, ${r.categoria}, ${r.causa}, ${r.evento}, ${r.consequencia}, ${r.donoEmail}, ${r.donoNome}, ${r.donoContatoId}, ${r.pontoFocalEmail}, ${r.pontoFocalNome},
+          ${r.projetoId}, ${r.unidadeId}, ${r.localidadeId}, ${r.categoria}, ${r.causa}, ${r.evento}, ${r.consequencia}, ${r.donoEmail}, ${r.donoNome}, ${r.donoContatoId}, ${r.pontoFocalEmail}, ${r.pontoFocalNome},
           ${r.gatilho}, ${r.resultado}, ${r.levantadoPor},
           ${r.dataLevantamento}, ${r.fonte}, ${r.impacto}, ${r.probabilidade}, ${r.matrixScore},
           ${r.classificacao}, ${r.classificacao}, ${r.classificacao},
