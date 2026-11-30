@@ -12,7 +12,8 @@ export default function EvolucaoMensal({ projetoId }: { projetoId: string }) {
   const [dados, setDados] = useState<{ evolucao: { mes: string; levantamento: number; cadastro: number }[]; semDataLevantamento: number } | null>(null);
 
   useEffect(() => {
-    fetch(projetoId ? `/api/evolucao-riscos?projetoId=${projetoId}` : "/api/evolucao-riscos")
+    // B36: projetoId pode ser só o id (antigo) ou a query string do escopo.
+    fetch(projetoId ? `/api/evolucao-riscos?${/^\d+$/.test(projetoId) ? `projetoId=${projetoId}` : projetoId}` : "/api/evolucao-riscos")
       .then((r) => r.json())
       .then((d) => setDados(d.error ? null : d))
       .catch(() => setDados(null));

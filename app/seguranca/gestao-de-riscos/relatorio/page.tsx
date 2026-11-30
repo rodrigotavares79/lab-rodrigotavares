@@ -13,7 +13,7 @@ import { moeda, textoFrequencia } from "@/lib/exposicaoRisco";
 // B26 · Relatório Executivo completo, pronto para imprimir ou salvar em PDF:
 // resumo, recomendações priorizadas, matriz, tendências de 12 meses, riscos
 // acima do apetite e da tolerância, KRIs em alerta, riscos críticos e altos e
-// situação dos planos. Sem projetoId, o portfólio consolidado. A data de
+// situação dos planos. Sem escopo (projetoId, unidade, localidade), o portfólio consolidado. A data de
 // referência é a posição do dia da emissão e vai no nome do PDF.
 
 type RiscoLinha = {
@@ -62,6 +62,7 @@ type PlanoLinha = {
 type RelatorioData = {
   projeto: string;
   consolidado: boolean;
+  tendenciaHistorica?: boolean;
   dataReferencia: string;
   kpis: {
     total: number;
@@ -197,7 +198,11 @@ function Matriz({ celulas }: { celulas: RelatorioData["matriz"] }) {
 
 function RelatorioConteudo() {
   const searchParams = useSearchParams();
-  const projetoId = searchParams.get("projetoId");
+  // B36: escopo (projeto, unidade com as de baixo, localidade) vem da URL.
+  const qs = (["projetoId", "unidade", "localidade"] as const)
+    .filter((k) => searchParams.get(k))
+    .map((k) => `${k}=${encodeURIComponent(searchParams.get(k)!)}`)
+    .join("&");
 
   const [dados, setDados] = useState<RelatorioData | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -207,7 +212,7 @@ function RelatorioConteudo() {
   useEffect(() => {
     setCarregando(true);
     setErro(null);
-    fetch(projetoId ? `/api/relatorio?projetoId=${projetoId}` : "/api/relatorio")
+    fetch(qs ? `/api/relatorio?${qs}` : "/api/relatorio")
       .then((r) => r.json())
       .then((d) => {
         if (d.error) throw new Error(d.error);
@@ -217,7 +222,7 @@ function RelatorioConteudo() {
       })
       .catch((e) => setErro(e.message || "Erro ao carregar o relatório."))
       .finally(() => setCarregando(false));
-  }, [projetoId]);
+  }, [qs]);
 
   const s = (fn: (f: FotoIndicadores) => number | null) =>
     dados ? serie(dados.tendencias.meses, dados.tendencias.fotos, (f) => fn(f) as number).map((v) => (v === undefined ? null : v)) : [];
@@ -230,7 +235,7 @@ function RelatorioConteudo() {
           🖶 Imprimir / Salvar como PDF
         </button>
         <a href="/seguranca/gestao-de-riscos/relatorio-executivo" className="status-tag" style={{ marginTop: 0 }}>
-          ← Escolher outro projeto
+          ← Escolher outro recorte
         </a>
       </div>
 
@@ -249,7 +254,7 @@ function RelatorioConteudo() {
             <div>
               <span className="report-brand">Rodrigo Tavares — Gestão de Riscos de TI</span>
               <h1>Relatório Executivo de Riscos</h1>
-              <div className="report-subtitle">{dados.consolidado ? "Portfólio: todos os projetos" : `Projeto: ${dados.projeto}`}</div>
+              <div className="report-subtitle">{dados.consolidado ? "Portfólio: todos os riscos" : `Escopo: ${dados.projeto}`}</div>
             </div>
             <div className="report-meta">
               <strong>Data de referência</strong>
@@ -341,7 +346,11 @@ function RelatorioConteudo() {
           <div className="report-section">
             <h2>Tendências (12 meses)</h2>
             {!temTendencia ? (
-              <p className="text-muted" style={{ fontSize: "0.85rem", margin: 0 }}>Ainda não há fotos mensais dos indicadores.</p>
+              <p className="text-muted" style={{ fontSize: "0.85rem", margin: 0 }}>
+                {dados.tendenciaHistorica === false
+                  ? "As fotos mensais dos indicadores são do portfólio e de cada projeto; para um recorte por unidade ou localidade, a série histórica ainda não está disponível."
+                  : "Ainda não há fotos mensais dos indicadores."}
+              </p>
             ) : (
               <div className="report-grade-graficos">
                 <GraficoLinhas
