@@ -147,3 +147,11 @@ Aceitar um risco exige uma Carta de Risco (PDF ou DOCX) e a aprovação de algu�
 - **Localidades** (Administração → Localidades): sede, escola, clube, unidade de negócio, data center ou outro, com cidade e UF. Mesmas regras de `gerirUsuarios` e de desativação.
 - **Pedidos de inclusão**: o mesmo fluxo dos projetos (B29) vale para unidade e localidade. Quem tem `editarRiscos` pede pelo link embaixo do campo; Administrador ou CISO aprova (podendo ajustar nome, nível, unidade-mãe, tipo, cidade e UF, ou apontar um registro existente) ou recusa com motivo. Quem pediu não decide o próprio pedido.
 - Consulta das listas: qualquer perfil com `ler`.
+
+## Importação em lote dos cadastros (B31)
+
+- Nas telas de Unidades organizacionais, Localidades e Projetos, o botão **Importar lista (CSV)** cadastra vários registros de uma vez. Exige `gerirUsuarios` (rota `POST /api/importar-cadastros`).
+- Fluxo: baixar o modelo (`public/templates/modelo-unidades.csv`, `modelo-localidades.csv`, `modelo-projetos.csv`), preencher no Excel ou Google Sheets, enviar o arquivo (ou colar a lista) e conferir a **prévia linha a linha** antes de gravar. Até 500 linhas por arquivo.
+- Só as linhas válidas são gravadas. Linhas que já existem ficam como "Já existe"; repetidas no arquivo, com nível, tipo, UF ou e-mail inválido, com unidade-mãe não encontrada, ambígua ou inativa, ou que apontam para registro inativo ficam como "Com erro", com o motivo.
+- Unidades: a coluna "Pertence a" aceita nome, sigla ou caminho ("DTI > GINF"); a unidade-mãe pode estar no próprio arquivo, em qualquer linha, e é gravada antes das filhas.
+- Cada registro importado grava em `log_alteracoes` com o autor, como no cadastro manual.

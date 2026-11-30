@@ -190,6 +190,15 @@ Todo risco pertence a uma unidade organizacional (Diretoria → Gerência →
   `GET/POST /api/localidades`, `PATCH /api/localidades/[id]`,
   `GET/POST /api/solicitacoes-cadastro`, `POST /api/solicitacoes-cadastro/[id]`.
 
+
+## Gestão de Riscos — Importação em lote dos cadastros (B31)
+
+Unidades organizacionais, localidades e projetos podem ser cadastrados um a um (tela) ou em lote:
+botão **Importar lista (CSV)** em cada tela da Administração, com modelo para baixar
+(`public/templates/modelo-*.csv`), prévia linha a linha e gravação só das linhas válidas.
+Regras em `lib/importacaoCadastros.ts` (testes em `tests/importacaoCadastros.test.mts`);
+rota `POST /api/importar-cadastros` (`gerirUsuarios`, `simular` para a prévia).
+
 ## Gestão de Riscos — Cadastros da Administração (B29)
 
 Projetos, solicitações de inclusão de projeto, parâmetros da política e
