@@ -170,3 +170,10 @@ Aceitar um risco exige uma Carta de Risco (PDF ou DOCX) e a aprovação de algu�
 
 - O campo "Área responsável" (texto livre) saiu do inventário de ativos críticos, da lista de riscos e do painel Responsabilidade. Quem cuida do ativo passa a ser a **unidade organizacional do ativo** (B32); na lista de riscos o filtro é o de unidade organizacional.
 - Os 16 ativos existentes foram convertidos: Sistemas → Sistemas Integrados; Infraestrutura → Infraestrutura Digital e Cibersegurança; Comercial → Gerência Geral Comercial; Operações → Operações. A coluna `area_responsavel` continua no banco só como histórico.
+
+## Tipos de ativo (B35)
+
+- **Administração → Tipos de ativo**: cadastrar, renomear, descrever, desativar e reativar exige `gerirUsuarios` (Administrador e CISO); consulta com `ler`.
+- Os tipos ficam na tabela `tipos_ativo` (migração 0040), com a carga inicial Sistema, Processo, Infraestrutura, Dados e Fornecedor. `sistemas_criticos.tipo` é chave estrangeira para o nome do tipo, com `ON UPDATE CASCADE`: renomear um tipo renomeia nos ativos que o usam.
+- Tipo não se exclui. Desativado, some da lista de ativos novos; os ativos que já o usam continuam com ele e podem ser editados sem trocar de tipo. Pelo menos um tipo fica sempre ativo. Nome único, sem diferenciar maiúsculas, acentos e espaços.
+- Tudo grava em `log_alteracoes`.

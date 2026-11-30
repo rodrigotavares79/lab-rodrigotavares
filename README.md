@@ -218,6 +218,13 @@ Superintendência, Diretoria, Gerência Geral, Gerência Executiva, Gerência e 
 A unidade-mãe pode ser de qualquer nível acima (grau menor em `GRAU_NIVEL`); a Presidência
 fica no topo e, sem mãe, só ficam Presidência e unidades de grau 2. Migração
 `db/migrations/0039_niveis_organograma.sql`.
+
+## Gestão de Riscos — Tipos de ativo (B35)
+
+Administração → Tipos de ativo: cadastro e manutenção dos tipos usados no inventário de
+ativos críticos (antes fixos no código). Tabela `tipos_ativo` (migração `0040_tipos_ativo.sql`),
+rotas `GET/POST /api/tipos-ativo` e `PATCH /api/tipos-ativo/[id]`, regras em
+`validarTipoAtivo` (`lib/ativosCriticos.ts`).
 ## Gestão de Riscos — Cadastros da Administração (B29)
 
 Projetos, solicitações de inclusão de projeto, parâmetros da política e

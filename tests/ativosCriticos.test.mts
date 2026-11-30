@@ -51,3 +51,16 @@ test("podeTrocarAtivo só sem estimativa financeira", () => {
   assert.equal(podeTrocarAtivo({ impacto_critico_total: "0", impacto_alto_total: 0 }), true);
   assert.equal(podeTrocarAtivo({ impacto_critico_total: "15000.00", impacto_alto_total: null }), false);
 });
+
+test("B35: tipos de ativo cadastráveis", async () => {
+  const { validarTipoAtivo } = await import("../lib/ativosCriticos.ts");
+  const existentes = [{ id: 1, nome: "Sistema" }, { id: 2, nome: "Infraestrutura" }];
+  assert.deepEqual(validarTipoAtivo({ nome: "  Base  de dados ", descricao: " " }, existentes), { nome: "Base de dados", descricao: null });
+  assert.match((validarTipoAtivo({ nome: "sistema" }, existentes) as any).erro, /Já existe/);
+  assert.match((validarTipoAtivo({ nome: "infraestrutura " }, existentes) as any).erro, /Já existe/);
+  assert.deepEqual(validarTipoAtivo({ id: 1, nome: "Sistema" }, existentes), { nome: "Sistema", descricao: null });
+  assert.match((validarTipoAtivo({ nome: "X" }, existentes) as any).erro, /2 caracteres/);
+  assert.match((validarTipoAtivo({ nome: "a".repeat(61) }, existentes) as any).erro, /60/);
+  assert.equal(tipoAtivoValido("Equipamento", ["Equipamento"]), true);
+  assert.match((validarAtivo({ nome: "ERP", tipo: "Sistema" }, ["Equipamento"]) as any).erro, /Equipamento/);
+});

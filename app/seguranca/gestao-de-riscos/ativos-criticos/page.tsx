@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Footer from "@/components/Footer";
-import { TIPOS_ATIVO } from "@/lib/ativosCriticos";
 import SolicitarProjeto from "@/components/riscos/SolicitarProjeto";
 import { FiltroUnidade, SeletorLocalidade, SeletorUnidade, useUnidades } from "@/components/riscos/SeletoresEstrutura";
 import { correspondeUnidade } from "@/lib/estruturaRegras";
@@ -63,6 +62,8 @@ function moeda(v: string | number | null) {
 export default function AtivosCriticos() {
   const [ativos, setAtivos] = useState<Ativo[] | null>(null);
   const [projetos, setProjetos] = useState<Projeto[]>([]);
+  // B35: tipos cadastrados em Administração → Tipos de ativo.
+  const [tipos, setTipos] = useState<{ nome: string; ativo: boolean }[]>([]);
   const [podeEditar, setPodeEditar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [filtroProjeto, setFiltroProjeto] = useState("");
@@ -86,6 +87,10 @@ export default function AtivosCriticos() {
 
   useEffect(() => {
     carregar();
+    fetch("/api/tipos-ativo")
+      .then((r) => r.json())
+      .then((d) => setTipos(d.tipos || []))
+      .catch(() => setTipos([]));
     fetch("/api/projetos")
       .then((r) => r.json())
       .then((d) => setProjetos(d.projetos || []))
@@ -172,7 +177,7 @@ export default function AtivosCriticos() {
                 className="btn-primary"
                 onClick={() => {
                   setErroForm(null);
-                  setForm({ ...VAZIO, projetoId: filtroProjeto });
+                  setForm({ ...VAZIO, tipo: tipos.find((t) => t.ativo)?.nome ?? VAZIO.tipo, projetoId: filtroProjeto });
                 }}
               >
                 + Novo ativo ou processo
@@ -207,10 +212,14 @@ export default function AtivosCriticos() {
                   <div className="form-field">
                     <label htmlFor="atTipo">Tipo *</label>
                     <select id="atTipo" {...campo("tipo")}>
-                      {TIPOS_ATIVO.map((t) => (
-                        <option key={t} value={t}>{t}</option>
-                      ))}
+                      {tipos
+                        .filter((t) => t.ativo || t.nome === form.tipo)
+                        .map((t) => (
+                          <option key={t.nome} value={t.nome}>{t.nome}{t.ativo ? "" : " (desativado)"}</option>
+                        ))}
+                      {!tipos.some((t) => t.nome === form.tipo) && form.tipo && <option value={form.tipo}>{form.tipo}</option>}
                     </select>
+                    <span className="field-helper">Os tipos são mantidos em Administração → Tipos de ativo (Administrador e CISO).</span>
                   </div>
                   <div className="form-field">
                     <label htmlFor="atNome">Nome *</label>

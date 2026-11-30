@@ -25,7 +25,9 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
       return NextResponse.json({ ativo: body.ativo });
     }
 
-    const v = validarAtivo(body ?? {});
+    // B35: tipo ativo em Tipos de ativo, ou o tipo que o item já tem (mesmo desativado).
+    const tipos = ((await sql`SELECT nome FROM tipos_ativo WHERE ativo OR nome = (SELECT tipo FROM sistemas_criticos WHERE id = ${id})`) as { nome: string }[]).map((t) => t.nome);
+    const v = validarAtivo(body ?? {}, tipos);
     if ("erro" in v) return NextResponse.json({ error: v.erro }, { status: 400 });
     const a = v.ativo;
     // B32: unidade e localidade editáveis (unidade obrigatória ao salvar); o
