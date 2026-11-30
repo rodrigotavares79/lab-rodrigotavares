@@ -1,4 +1,6 @@
-// B30 · Unidade organizacional (Diretoria -> Gerência -> Área) e localidade.
+// B30 · Unidade organizacional e localidade. B33: níveis no padrão do
+// organograma (Presidência, Hiperintendência, Superintendência, Gerência
+// Geral...), com a unidade-mãe de qualquer nível acima.
 // Módulo puro, usado pelas rotas, pelas telas e pelos testes
 // (tests/estruturaRegras.test.mts). Schema em db/migrations/0038.
 
@@ -11,10 +13,57 @@ export function chaveNome(nome: string): string {
   return normalizarNome(nome).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-export const NIVEIS_UNIDADE = ["Diretoria", "Gerência", "Área"] as const;
+export const NIVEIS_UNIDADE = [
+  "Presidência",
+  "Hiperintendência",
+  "Superintendência",
+  "Diretoria",
+  "Gerência Geral",
+  "Gerência Executiva",
+  "Gerência",
+  "Área",
+] as const;
 export type NivelUnidade = (typeof NIVEIS_UNIDADE)[number];
-/** Nível que a unidade-mãe precisa ter. Diretoria não tem mãe. */
-export const NIVEL_PAI: Record<NivelUnidade, NivelUnidade | null> = { Diretoria: null, Gerência: "Diretoria", Área: "Gerência" };
+/**
+ * B33 · Grau de cada nível (1 = topo). A unidade-mãe precisa ter grau menor
+ * que a filha, não necessariamente o grau logo acima: uma Gerência pode ficar
+ * direto sob uma Hiperintendência. Níveis de mesmo grau não ficam um sob o outro.
+ */
+export const GRAU_NIVEL: Record<NivelUnidade, number> = {
+  Presidência: 1,
+  Hiperintendência: 2,
+  Superintendência: 2,
+  Diretoria: 2,
+  "Gerência Geral": 3,
+  "Gerência Executiva": 3,
+  Gerência: 4,
+  Área: 5,
+};
+/** Presidência fica sempre no topo; grau 2 pode ficar no topo ou sob a Presidência; os demais precisam de mãe. */
+export function paiObrigatorio(nivel: NivelUnidade): boolean {
+  return GRAU_NIVEL[nivel] >= 3;
+}
+export function podeSerMae(mae: NivelUnidade, filha: NivelUnidade): boolean {
+  return GRAU_NIVEL[mae] < GRAU_NIVEL[filha];
+}
+/** Níveis aceitos como unidade-mãe, para os textos de ajuda. */
+export function niveisDeMae(nivel: NivelUnidade): NivelUnidade[] {
+  return NIVEIS_UNIDADE.filter((n) => podeSerMae(n, nivel));
+}
+export const LISTA_NIVEIS = NIVEIS_UNIDADE.join(", ");
+
+/** Confere o nível e a unidade-mãe (sem olhar o nome). */
+function validarNivelEMae(nivelBruto: unknown, paiId: number | null, unidades: Unidade[]): string | null {
+  if (!NIVEIS_UNIDADE.includes(nivelBruto as NivelUnidade)) return `Escolha o nível: ${LISTA_NIVEIS}.`;
+  const nivel = nivelBruto as NivelUnidade;
+  if (nivel === "Presidência") return paiId === null ? null : "A Presidência fica no topo: não tem unidade acima.";
+  if (paiId === null) return paiObrigatorio(nivel) ? `Escolha a unidade a que esta ${nivel} pertence.` : null;
+  const pai = unidades.find((u) => u.id === paiId);
+  if (!pai) return `Escolha a unidade a que esta ${nivel} pertence.`;
+  if (!podeSerMae(pai.nivel, nivel)) return `Uma ${nivel} fica abaixo de: ${niveisDeMae(nivel).join(", ")}.`;
+  if (!pai.ativo) return `A unidade "${pai.nome}" está inativa.`;
+  return null;
+}
 
 export const TIPOS_LOCALIDADE = ["Sede", "Escola", "Clube", "Unidade de negócio", "Data center", "Outro"] as const;
 export const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"] as const;
@@ -29,25 +78,16 @@ function validarNome(nome: unknown, rotulo: string): string | null {
 }
 
 /**
- * Valida uma unidade nova ou alterada: nível conhecido, mãe do nível certo
- * (Gerência sob Diretoria, Área sob Gerência), mãe ativa e nome sem repetir
+ * Valida uma unidade nova ou alterada: nível conhecido, mãe de nível acima
+ * (B33: qualquer nível de grau menor), mãe ativa e nome sem repetir
  * entre as irmãs.
  */
 export function validarUnidade(d: { id?: number; nome?: unknown; nivel?: unknown; paiId?: unknown }, unidades: Unidade[]): string | null {
   const erroNome = validarNome(d.nome, "da unidade");
   if (erroNome) return erroNome;
-  if (!NIVEIS_UNIDADE.includes(d.nivel as NivelUnidade)) return "Escolha o nível: Diretoria, Gerência ou Área.";
-  const nivel = d.nivel as NivelUnidade;
-  const esperado = NIVEL_PAI[nivel];
   const paiId = d.paiId === null || d.paiId === undefined || d.paiId === "" ? null : Number(d.paiId);
-  if (!esperado) {
-    if (paiId !== null) return "Diretoria fica no topo: não tem unidade acima.";
-  } else {
-    const pai = unidades.find((u) => u.id === paiId);
-    if (!pai) return `Escolha a ${esperado} a que esta ${nivel} pertence.`;
-    if (pai.nivel !== esperado) return `Uma ${nivel} fica abaixo de uma ${esperado}.`;
-    if (!pai.ativo) return `A ${esperado} escolhida está inativa.`;
-  }
+  const erroNivel = validarNivelEMae(d.nivel, paiId, unidades);
+  if (erroNivel) return erroNivel;
   const chave = chaveNome(String(d.nome));
   const irma = unidades.find((u) => u.id !== d.id && (u.pai_id ?? null) === paiId && chaveNome(u.nome) === chave);
   if (irma) return `Já existe "${irma.nome}" nesse ponto da estrutura.`;
@@ -59,7 +99,7 @@ export function caminhoUnidade(id: number | null | undefined, unidades: Unidade[
   const porId = new Map(unidades.map((u) => [u.id, u]));
   const partes: string[] = [];
   let atual = id != null ? porId.get(id) : undefined;
-  for (let i = 0; atual && i < 5; i++) {
+  for (let i = 0; atual && i < 10; i++) {
     partes.unshift(atual.sigla || atual.nome);
     atual = atual.pai_id != null ? porId.get(atual.pai_id) : undefined;
   }
@@ -81,16 +121,18 @@ export function unidadeEDescendentes(id: number, unidades: Unidade[]): number[] 
   return res;
 }
 
-/** Lista em ordem de árvore (Diretoria, suas Gerências, suas Áreas...), com a profundidade. */
+/** Lista em ordem de árvore (cada unidade seguida das que estão abaixo dela), com a profundidade. */
 export function arvoreOrdenada<T extends Unidade>(unidades: T[]): (T & { profundidade: number })[] {
   const porPai = new Map<number | null, T[]>();
   for (const u of unidades) porPai.set(u.pai_id ?? null, [...(porPai.get(u.pai_id ?? null) ?? []), u]);
-  for (const l of porPai.values()) l.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  // B33: irmãs por grau do nível (Hiperintendências antes das Gerências) e depois pelo nome.
+  const grau = (u: T) => GRAU_NIVEL[u.nivel] ?? 9;
+  for (const l of porPai.values()) l.sort((a, b) => grau(a) - grau(b) || a.nome.localeCompare(b.nome, "pt-BR"));
   const res: (T & { profundidade: number })[] = [];
   const visitar = (pai: number | null, prof: number) => {
     for (const u of porPai.get(pai) ?? []) {
       res.push({ ...u, profundidade: prof });
-      if (prof < 3) visitar(u.id, prof + 1);
+      if (prof < 9) visitar(u.id, prof + 1);
     }
   };
   visitar(null, 0);
@@ -129,12 +171,9 @@ export function validarSolicitacaoCadastro(
   const j = typeof d.justificativa === "string" ? d.justificativa.trim() : "";
   if (j.length < 10) return "Explique em pelo menos 10 caracteres para que o cadastro é necessário.";
   if (d.cadastro === "unidade") {
-    if (!NIVEIS_UNIDADE.includes(d.nivel as NivelUnidade)) return "Diga se é Diretoria, Gerência ou Área.";
-    const esperado = NIVEL_PAI[d.nivel as NivelUnidade];
-    if (esperado) {
-      const pai = unidades.find((u) => u.id === Number(d.paiId));
-      if (!pai || pai.nivel !== esperado) return `Indique a ${esperado} a que ela pertence.`;
-    }
+    const paiId = d.paiId === null || d.paiId === undefined || d.paiId === "" ? null : Number(d.paiId);
+    const erroNivel = validarNivelEMae(d.nivel, paiId, unidades);
+    if (erroNivel) return erroNivel;
   }
   if (d.cadastro === "localidade" && d.tipoLocalidade && !TIPOS_LOCALIDADE.includes(d.tipoLocalidade as any)) return "Tipo de localidade inválido.";
   if (d.cadastro === "localidade" && d.uf && !UFS.includes(String(d.uf).toUpperCase() as any)) return "UF inválida.";

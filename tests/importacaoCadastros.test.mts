@@ -79,3 +79,23 @@ test("planejarUnidades: mãe ambígua, mãe com erro e e-mail inválido", () => 
   assert.match(p.itens[3].motivo!, /E-mail/);
   assert.match(p.itens[4].motivo!, /não encontrada/);
 });
+
+test("B33: níveis do organograma, mãe de qualquer nível acima", () => {
+  const p = planejarUnidades(
+    [
+      { nivel: "Gerência", nome: "Educação Básica", pai: "Educação, Inovação e Qualidade de Vida" },
+      { nivel: "Hiperintendência", nome: "Educação, Inovação e Qualidade de Vida", pai: "Presidência" },
+      { nivel: "Presidência", nome: "Presidência" },
+      { nivel: "Gerência", nome: "Sub", pai: "Educação Básica" },
+      { nivel: "Presidência", nome: "Outra", pai: "Presidência" },
+      { nivel: "Superintendência", nome: "Jurídica" },
+      { nivel: "Gerência Executiva", nome: "Gerência Executiva Empresarial", pai: "Jurídica" },
+      { nivel: "Gerência", nome: "Assuntos Trabalhistas", pai: "Jurídica > Gerência Executiva Empresarial" },
+    ],
+    [],
+  );
+  assert.deepEqual(p.itens.map((i) => i.situacao), ["criar", "criar", "criar", "erro", "erro", "criar", "criar", "criar"]);
+  assert.match(p.itens[3].motivo!, /é Gerência e não pode ficar acima/);
+  assert.match(p.itens[4].motivo!, /topo/);
+  assert.deepEqual(ordemDeGravacao(p), [2, 1, 5, 6, 0, 7]);
+});
