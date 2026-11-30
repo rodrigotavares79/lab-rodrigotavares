@@ -43,10 +43,12 @@ export async function POST(request: NextRequest) {
   if (guarda.resposta) return guarda.resposta;
   try {
     const body = await request.json().catch(() => ({}));
-    const v = validarAtivo(body ?? {});
+    const sql = sqlAuditado(guarda.usuario);
+    // B35: tipo precisa estar cadastrado e ativo em Tipos de ativo.
+    const tipos = ((await sql`SELECT nome FROM tipos_ativo WHERE ativo ORDER BY nome`) as { nome: string }[]).map((t) => t.nome);
+    const v = validarAtivo(body ?? {}, tipos);
     if ("erro" in v) return NextResponse.json({ error: v.erro }, { status: 400 });
     const a = v.ativo;
-    const sql = sqlAuditado(guarda.usuario);
     // B32: unidade organizacional obrigatória; localidade e projeto opcionais.
     const e = await conferirEstrutura(sql, body ?? {}, { exigirUnidade: true });
     if ("erro" in e) return NextResponse.json({ error: e.erro }, { status: 400 });

@@ -6,11 +6,27 @@
 // Só ativos com os dois custos preenchidos entram no cálculo financeiro do
 // risco. Sem imports: o módulo roda direto no `node --test`.
 
+// B35: os tipos ficam na tabela tipos_ativo (Administração → Tipos de ativo).
+// Esta lista é só a carga inicial e o padrão quando nenhuma lista é passada.
 export const TIPOS_ATIVO = ["Sistema", "Processo", "Infraestrutura", "Dados", "Fornecedor"] as const;
-export type TipoAtivo = (typeof TIPOS_ATIVO)[number];
+export type TipoAtivo = string;
 
-export function tipoAtivoValido(v: unknown): v is TipoAtivo {
-  return typeof v === "string" && (TIPOS_ATIVO as readonly string[]).includes(v);
+export function tipoAtivoValido(v: unknown, tipos: readonly string[] = TIPOS_ATIVO): v is TipoAtivo {
+  return typeof v === "string" && tipos.includes(v);
+}
+
+/** B35 · Valida o nome e a descrição de um tipo de ativo; nome único sem diferenciar maiúsculas, acentos e espaços. */
+export function validarTipoAtivo(
+  d: { id?: number; nome?: unknown; descricao?: unknown },
+  existentes: { id: number; nome: string }[]
+): { erro: string } | { nome: string; descricao: string | null } {
+  const nome = textoLimpo(d.nome, 200);
+  if (nome.length < 2) return { erro: "Informe o nome do tipo com pelo menos 2 caracteres." };
+  if (nome.length > 60) return { erro: "Use no máximo 60 caracteres no nome do tipo." };
+  const chave = (t: string) => t.trim().replace(/\s+/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const igual = existentes.find((t) => t.id !== d.id && chave(t.nome) === chave(nome));
+  if (igual) return { erro: `Já existe o tipo "${igual.nome}".` };
+  return { nome, descricao: textoLimpo(d.descricao, 500) || null };
 }
 
 export type DadosAtivo = {
@@ -48,10 +64,10 @@ export function custoOuNull(v: unknown): number | null | "invalido" {
 }
 
 // Valida e normaliza os dados de um ativo. Devolve { erro } ou { ativo }.
-export function validarAtivo(d: DadosAtivo): { erro: string } | { ativo: AtivoNormalizado } {
+export function validarAtivo(d: DadosAtivo, tipos: readonly string[] = TIPOS_ATIVO): { erro: string } | { ativo: AtivoNormalizado } {
   const nome = textoLimpo(d.nome, 150);
   if (nome.length < 3) return { erro: "Informe o nome do ativo ou processo (pelo menos 3 caracteres)." };
-  if (!tipoAtivoValido(d.tipo)) return { erro: `Tipo inválido. Use um de: ${TIPOS_ATIVO.join(", ")}.` };
+  if (!tipoAtivoValido(d.tipo, tipos)) return { erro: `Tipo inválido. Use um de: ${tipos.join(", ")}.` };
   const indisp = custoOuNull(d.custoIndisponibilidadeHora);
   const restaur = custoOuNull(d.custoRestauracaoHoraHomem);
   if (indisp === "invalido" || restaur === "invalido") return { erro: "Os custos devem ser números maiores ou iguais a zero." };
