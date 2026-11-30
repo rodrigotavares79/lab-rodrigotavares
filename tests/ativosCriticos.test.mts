@@ -12,22 +12,20 @@ test("custoOuNull aceita número, formato brasileiro e vazio", () => {
   assert.equal(custoOuNull("abc"), "invalido");
 });
 
-test("validarAtivo exige nome, tipo e área", () => {
-  assert.match((validarAtivo({ nome: "x", tipo: "Sistema", areaResponsavel: "TI" }) as any).erro, /nome/);
-  assert.match((validarAtivo({ nome: "ERP", tipo: "Planilha", areaResponsavel: "TI" }) as any).erro, /Tipo/);
-  assert.match((validarAtivo({ nome: "ERP", tipo: "Sistema", areaResponsavel: " " }) as any).erro, /área/);
+test("validarAtivo exige nome e tipo (B34: sem área em texto livre)", () => {
+  assert.match((validarAtivo({ nome: "x", tipo: "Sistema" }) as any).erro, /nome/);
+  assert.match((validarAtivo({ nome: "ERP", tipo: "Planilha" }) as any).erro, /Tipo/);
 });
 
 test("validarAtivo exige os dois custos ou nenhum", () => {
   assert.match(
-    (validarAtivo({ nome: "ERP", tipo: "Sistema", areaResponsavel: "TI", custoIndisponibilidadeHora: "100" }) as any).erro,
+    (validarAtivo({ nome: "ERP", tipo: "Sistema", custoIndisponibilidadeHora: "100" }) as any).erro,
     /dois custos/
   );
-  const ok = validarAtivo({ nome: " Folha  de pagamento ", tipo: "Processo", areaResponsavel: "RH" }) as any;
+  const ok = validarAtivo({ nome: " Folha  de pagamento ", tipo: "Processo" }) as any;
   assert.deepEqual(ok.ativo, {
     nome: "Folha de pagamento",
     tipo: "Processo",
-    areaResponsavel: "RH",
     descricao: null,
     custoIndisponibilidadeHora: null,
     custoRestauracaoHoraHomem: null,
@@ -35,7 +33,6 @@ test("validarAtivo exige os dois custos ou nenhum", () => {
   const comCusto = validarAtivo({
     nome: "ERP",
     tipo: "Sistema",
-    areaResponsavel: "TI",
     custoIndisponibilidadeHora: "1.000,00",
     custoRestauracaoHoraHomem: 80,
   }) as any;

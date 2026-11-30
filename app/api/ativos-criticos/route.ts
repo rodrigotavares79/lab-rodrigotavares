@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
     const ativos = await sql`
       SELECT s.id, s.projeto_id, p.nome AS projeto, s.unidade_id, uo.nome AS unidade, uo.sigla AS unidade_sigla,
-             s.localidade_id, lo.nome AS localidade, s.nome, s.tipo, s.area_responsavel, s.descricao, s.ativo,
+             s.localidade_id, lo.nome AS localidade, s.nome, s.tipo, s.descricao, s.ativo,
              s.custo_indisponibilidade_hora, s.custo_restauracao_hora_homem, s.criado_em,
              (SELECT COUNT(*) FROM riscos r WHERE r.sistema_critico_id = s.id)::int AS riscos
       FROM sistemas_criticos s
@@ -62,8 +62,8 @@ export async function POST(request: NextRequest) {
     }
     const [novo] = await sql`
       INSERT INTO sistemas_criticos
-        (projeto_id, unidade_id, localidade_id, nome, tipo, area_responsavel, descricao, custo_indisponibilidade_hora, custo_restauracao_hora_homem)
-      VALUES (${projetoId}, ${e.unidadeId}, ${e.localidadeId}, ${a.nome}, ${a.tipo}, ${a.areaResponsavel}, ${a.descricao},
+        (projeto_id, unidade_id, localidade_id, nome, tipo, descricao, custo_indisponibilidade_hora, custo_restauracao_hora_homem)
+      VALUES (${projetoId}, ${e.unidadeId}, ${e.localidadeId}, ${a.nome}, ${a.tipo}, ${a.descricao},
               ${a.custoIndisponibilidadeHora}, ${a.custoRestauracaoHoraHomem})
       RETURNING id
     `;

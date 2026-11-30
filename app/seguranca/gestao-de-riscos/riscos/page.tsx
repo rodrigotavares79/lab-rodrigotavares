@@ -35,7 +35,6 @@ type RiscoLinha = {
   dono_contato_id?: number | null;
   ponto_focal_nome?: string | null;
   ativo?: string | null;
-  area?: string | null;
   apetite?: SituacaoApetite;
   prob?: number | null;
   imp?: number | null;
@@ -64,7 +63,6 @@ function descreverFiltroLink(f: FiltroLink): string {
 
 // Valor especial do filtro de dono: riscos sem dono definido (B14).
 const SEM_DONO = "__sem_dono__";
-const SEM_AREA = "__sem_area__";
 
 const BADGE_POR_NIVEL: Record<string, string> = {
   "Baixo": "badge-baixo",
@@ -98,7 +96,6 @@ export default function ListaDeRiscos() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [filtroDono, setFiltroDono] = useState("");
-  const [filtroArea, setFiltroArea] = useState("");
   // B32: unidade (soma as de baixo; "sem" = sem unidade) e localidade ("corp" = corporativo).
   const [filtroUnidade, setFiltroUnidade] = useState("");
   const [filtroLocalidade, setFiltroLocalidade] = useState("");
@@ -160,10 +157,6 @@ export default function ListaDeRiscos() {
     for (const r of riscos) if (r.dono_email) m.set(r.dono_email, r.dono_nome || r.dono_email);
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
   }, [riscos]);
-  const areas = useMemo(
-    () => [...new Set(riscos.map((r) => r.area).filter((a): a is string => !!a))].sort((a, b) => a.localeCompare(b, "pt-BR")),
-    [riscos]
-  );
   // B32: atribuição em lote da unidade (e da localidade) aos riscos marcados.
   const podeLote = perfil.permissoes.editarRiscos;
   async function aplicarLote() {
@@ -189,7 +182,6 @@ export default function ListaDeRiscos() {
     () =>
       riscos.filter((r) => {
         if (filtroDono === SEM_DONO ? !!r.dono_email : filtroDono && r.dono_email !== filtroDono) return false;
-        if (filtroArea === SEM_AREA ? !!r.area : filtroArea && r.area !== filtroArea) return false;
         if (!correspondeUnidade(filtroUnidade, r.unidade_id, unidades)) return false;
         if (projetoId === "sem" && r.projeto) return false;
         if (filtroLocalidade === "corp" ? !!r.localidade_id : filtroLocalidade && String(r.localidade_id) !== filtroLocalidade) return false;
@@ -212,7 +204,7 @@ export default function ListaDeRiscos() {
           return false;
         return true;
       }),
-    [riscos, filtroDono, filtroArea, filtroControles, filtroApetite, filtroLink, filtroUnidade, filtroLocalidade, unidades, projetoId]
+    [riscos, filtroDono, filtroControles, filtroApetite, filtroLink, filtroUnidade, filtroLocalidade, unidades, projetoId]
   );
 
   useEffect(() => {
@@ -327,16 +319,6 @@ export default function ListaDeRiscos() {
               ))}
             </select>
           </div>
-          <div className="form-field" style={{ minWidth: "14rem", flex: "1 1 14rem", maxWidth: "20rem" }}>
-            <label htmlFor="filtroAreaLista">Área responsável</label>
-            <select id="filtroAreaLista" value={filtroArea} onChange={(e) => setFiltroArea(e.target.value)}>
-              <option value="">Todas</option>
-              <option value={SEM_AREA}>Sem ativo/área vinculada</option>
-              {areas.map((a) => (
-                <option key={a} value={a}>{a}</option>
-              ))}
-            </select>
-          </div>
           </div>
 
           {filtroLink && (
@@ -440,7 +422,7 @@ export default function ListaDeRiscos() {
                         <th>Apetite</th>
                         <th>Status</th>
                         <th>Dono</th>
-                        <th>Ativo / Área</th>
+                        <th>Ativo</th>
                         <th>Data</th>
                       </tr>
                     </thead>
@@ -496,7 +478,6 @@ export default function ListaDeRiscos() {
                           </td>
                           <td style={{ whiteSpace: "normal", minWidth: "10rem" }}>
                             {r.ativo || "—"}
-                            {r.area && <div className="text-muted" style={{ fontSize: "0.75rem" }}>{r.area}</div>}
                           </td>
                           <td>{formatData(r.data_levantamento)}</td>
                         </tr>

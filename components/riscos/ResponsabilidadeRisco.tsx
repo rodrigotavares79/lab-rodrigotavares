@@ -8,7 +8,7 @@ import SeletorDono, { donoPreenchido, type ValorDono } from "@/components/riscos
 // responsável. Quem edita riscos define ou troca; o ativo só pode ser trocado
 // enquanto o risco não tem estimativa financeira.
 
-type Ativo = { id: number; nome: string; tipo: string | null; area_responsavel: string | null };
+type Ativo = { id: number; nome: string; tipo: string | null; unidade: string | null };
 
 type Props = {
   riscoId: number;
@@ -98,7 +98,7 @@ export default function ResponsabilidadeRisco(p: Props) {
   // O ativo atual pode estar inativo no inventário: mantém na lista.
   const opcoesAtivo =
     p.ativoId && !ativos.some((a) => a.id === p.ativoId)
-      ? [{ id: p.ativoId, nome: `${p.ativoNome} (inativo)`, tipo: p.ativoTipo, area_responsavel: p.ativoArea }, ...ativos]
+      ? [{ id: p.ativoId, nome: `${p.ativoNome} (inativo)`, tipo: p.ativoTipo, unidade: p.ativoArea }, ...ativos]
       : ativos;
 
   return (
@@ -153,7 +153,7 @@ export default function ResponsabilidadeRisco(p: Props) {
               </p>
             </div>
             <div>
-              <p style={rotulo}>Área responsável</p>
+              <p style={rotulo}>Unidade do ativo</p>
               <p style={{ margin: "0.2rem 0 0" }}>{p.ativoArea || <span className="text-muted">—</span>}</p>
             </div>
           </div>
@@ -175,7 +175,7 @@ export default function ResponsabilidadeRisco(p: Props) {
                   <option key={a.id} value={a.id}>
                     {a.nome}
                     {a.tipo ? ` · ${a.tipo}` : ""}
-                    {a.area_responsavel ? ` · ${a.area_responsavel}` : ""}
+                    {a.unidade ? ` · ${a.unidade}` : ""}
                   </option>
                 ))}
               </select>
