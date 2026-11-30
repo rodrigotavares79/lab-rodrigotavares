@@ -4,25 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import Footer from "@/components/Footer";
 import { usePerfilRiscos, SemPermissao } from "@/components/riscos/PermissoesRiscos";
 import { normalizarNomeProjeto, projetoComMesmoNome, validarNomeProjeto } from "@/lib/projetosRegras";
+import PainelSolicitacoes from "@/components/riscos/PainelSolicitacoes";
 
 // B29 · Administração → Projetos: solicitações de inclusão pendentes,
 // cadastro, renomeação e desativação de projetos. Projeto não se exclui:
 // inativo some das listas de cadastro e continua nos filtros e relatórios.
 
 type Projeto = { id: number; nome: string; ativo: boolean; descricao: string | null; riscos: number; assessments: number; ativos_criticos: number };
-type Solicitacao = {
-  id: number;
-  nome: string;
-  justificativa: string;
-  situacao: "Pendente" | "Aprovada" | "Recusada";
-  solicitado_por_email: string;
-  solicitado_por_nome: string | null;
-  solicitado_em: string;
-  decidido_por_nome: string | null;
-  decidido_em: string | null;
-  motivo_recusa: string | null;
-  projeto_nome: string | null;
-};
 
 function dataBr(d: string | null) {
   return d ? new Date(d).toLocaleDateString("pt-BR") : "—";
@@ -31,21 +19,19 @@ function dataBr(d: string | null) {
 export default function Projetos() {
   const perfil = usePerfilRiscos();
   const [projetos, setProjetos] = useState<Projeto[] | null>(null);
-  const [solicitacoes, setSolicitacoes] = useState<Solicitacao[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const [novo, setNovo] = useState<{ nome: string; descricao: string } | null>(null);
   const [editando, setEditando] = useState<{ id: number; nome: string; descricao: string } | null>(null);
-  const [decisao, setDecisao] = useState<{ id: number; tipo: "Aprovada" | "Recusada"; nome: string; motivo: string } | null>(null);
   const [agindo, setAgindo] = useState(false);
   const [mostrarInativos, setMostrarInativos] = useState(true);
 
   const carregar = useCallback(() => {
-    Promise.all([fetch("/api/projetos?detalhes=1").then((r) => r.json()), fetch("/api/projetos/solicitacoes").then((r) => r.json())])
-      .then(([p, s]) => {
+    fetch("/api/projetos?detalhes=1")
+      .then((r) => r.json())
+      .then((p) => {
         if (p.error) throw new Error(p.error);
         setProjetos(p.projetos || []);
-        setSolicitacoes(s.solicitacoes || []);
       })
       .catch((e) => setErro(e.message || "Erro ao carregar os projetos."));
   }, []);
@@ -80,8 +66,6 @@ export default function Projetos() {
     );
   }
 
-  const pendentes = solicitacoes.filter((s) => s.situacao === "Pendente");
-  const decididas = solicitacoes.filter((s) => s.situacao !== "Pendente").slice(0, 15);
   const lista = (projetos ?? []).filter((p) => mostrarInativos || p.ativo);
   const erroNovo = novo ? validarNomeProjeto(novo.nome) || (projetoComMesmoNome(normalizarNomeProjeto(novo.nome), projetos ?? []) ? "Já existe um projeto com esse nome." : null) : null;
   const erroEdicao = editando ? validarNomeProjeto(editando.nome) || (projetoComMesmoNome(normalizarNomeProjeto(editando.nome), projetos ?? [], editando.id) ? "Já existe um projeto com esse nome." : null) : null;
@@ -96,7 +80,7 @@ export default function Projetos() {
               <h1>Projetos</h1>
               <p className="lede">
                 Projetos usados em riscos, ativos críticos e assessments. Quem não acha um projeto na lista pede a inclusão
-                pelo próprio cadastro; as solicitações aparecem aqui. Projetos não são excluídos: desative para tirá-los das
+                pelo próprio cadastro; os pedidos aparecem aqui. Projetos não são excluídos: desative para tirá-los das
                 listas de cadastro sem perder o histórico.
               </p>
             </div>
@@ -137,78 +121,7 @@ export default function Projetos() {
             </div>
           )}
 
-          <div className="dash-panel" style={{ marginTop: "1.5rem", borderLeft: pendentes.length ? "4px solid var(--warning)" : undefined }}>
-            <div className="dash-panel-header">Solicitações de inclusão pendentes ({pendentes.length})</div>
-            <div className="dash-panel-body">
-              {pendentes.length === 0 ? (
-                <p className="text-muted" style={{ margin: 0 }}>Nenhuma solicitação aguardando decisão.</p>
-              ) : (
-                <div style={{ display: "grid", gap: "0.75rem" }}>
-                  {pendentes.map((s) => {
-                    const proprio = s.solicitado_por_email.toLowerCase() === perfil.email.toLowerCase();
-                    const parecido = projetoComMesmoNome(s.nome, projetos ?? []);
-                    const emDecisao = decisao?.id === s.id ? decisao : null;
-                    return (
-                      <div key={s.id} style={{ border: "1px solid var(--border)", borderRadius: 10, padding: "0.75rem 1rem" }}>
-                        <strong>{s.nome}</strong>
-                        <div className="text-muted" style={{ fontSize: "0.8rem" }}>
-                          Pedido por {s.solicitado_por_nome || s.solicitado_por_email} em {dataBr(s.solicitado_em)}
-                        </div>
-                        <p style={{ margin: "0.35rem 0" }}>{s.justificativa}</p>
-                        {parecido && (
-                          <p style={{ margin: "0 0 0.35rem", color: "var(--warning-text)", fontSize: "0.85rem" }}>
-                            Já existe o projeto “{parecido.nome}”{parecido.ativo ? "" : " (inativo)"}. Aprovar vai apontar para ele{parecido.ativo ? "" : " e reativá-lo"}.
-                          </p>
-                        )}
-                        {proprio ? (
-                          <p className="text-muted" style={{ margin: 0, fontSize: "0.85rem" }}>Você fez este pedido; outro Administrador ou CISO decide.</p>
-                        ) : emDecisao ? (
-                          <div>
-                            {emDecisao.tipo === "Aprovada" && !parecido && (
-                              <div className="form-field" style={{ marginBottom: "0.5rem" }}>
-                                <label htmlFor={`apNome-${s.id}`}>Nome do projeto (ajuste se precisar)</label>
-                                <input id={`apNome-${s.id}`} value={emDecisao.nome} maxLength={120} onChange={(e) => setDecisao({ ...emDecisao, nome: e.target.value })} />
-                              </div>
-                            )}
-                            {emDecisao.tipo === "Recusada" && (
-                              <div className="form-field" style={{ marginBottom: "0.5rem" }}>
-                                <label htmlFor={`rcMotivo-${s.id}`}>Motivo da recusa</label>
-                                <textarea id={`rcMotivo-${s.id}`} rows={2} value={emDecisao.motivo} onChange={(e) => setDecisao({ ...emDecisao, motivo: e.target.value })} />
-                              </div>
-                            )}
-                            <div style={{ display: "flex", gap: "0.5rem" }}>
-                              <button
-                                className="btn-primary"
-                                disabled={agindo || (emDecisao.tipo === "Recusada" ? emDecisao.motivo.trim().length < 5 : !parecido && !!validarNomeProjeto(emDecisao.nome))}
-                                onClick={async () => {
-                                  const corpo =
-                                    emDecisao.tipo === "Recusada"
-                                      ? { decisao: "Recusada", motivo: emDecisao.motivo }
-                                      : parecido
-                                        ? { decisao: "Aprovada", projetoExistenteId: parecido.id }
-                                        : { decisao: "Aprovada", nome: emDecisao.nome };
-                                  const ok = await chamar(`/api/projetos/solicitacoes/${s.id}`, "POST", corpo, emDecisao.tipo === "Recusada" ? "Solicitação recusada." : "Solicitação aprovada; o projeto já aparece nas listas.");
-                                  if (ok) setDecisao(null);
-                                }}
-                              >
-                                Confirmar {emDecisao.tipo === "Recusada" ? "recusa" : "aprovação"}
-                              </button>
-                              <button className="status-tag" onClick={() => setDecisao(null)}>Cancelar</button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.25rem" }}>
-                            <button className="btn-primary" onClick={() => setDecisao({ id: s.id, tipo: "Aprovada", nome: s.nome, motivo: "" })}>Aprovar</button>
-                            <button className="status-tag" onClick={() => setDecisao({ id: s.id, tipo: "Recusada", nome: s.nome, motivo: "" })}>Recusar</button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
+          <PainelSolicitacoes cadastro="projeto" onDecidido={carregar} />
 
           <div className="dash-panel" style={{ marginTop: "1.5rem" }}>
             <div className="dash-panel-header">
@@ -280,35 +193,6 @@ export default function Projetos() {
             </div>
           </div>
 
-          {decididas.length > 0 && (
-            <div className="dash-panel" style={{ marginTop: "1.5rem" }}>
-              <div className="dash-panel-header">Solicitações decididas (últimas {decididas.length})</div>
-              <div className="dash-panel-body">
-                <div className="dash-table-scroll">
-                  <table className="dash-table">
-                    <thead>
-                      <tr><th>Pedido</th><th>Solicitante</th><th>Decisão</th><th>Por</th><th>Em</th></tr>
-                    </thead>
-                    <tbody>
-                      {decididas.map((s) => (
-                        <tr key={s.id}>
-                          <td style={{ whiteSpace: "normal" }}>{s.nome}</td>
-                          <td>{s.solicitado_por_nome || s.solicitado_por_email}</td>
-                          <td style={{ whiteSpace: "normal", color: s.situacao === "Aprovada" ? "var(--success)" : "var(--danger)" }}>
-                            {s.situacao}
-                            {s.situacao === "Aprovada" && s.projeto_nome && s.projeto_nome !== s.nome && <span className="text-muted"> como “{s.projeto_nome}”</span>}
-                            {s.situacao === "Recusada" && s.motivo_recusa && <div className="text-muted" style={{ fontSize: "0.8rem" }}>{s.motivo_recusa}</div>}
-                          </td>
-                          <td>{s.decidido_por_nome || "—"}</td>
-                          <td>{dataBr(s.decidido_em)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </section>
       <Footer />

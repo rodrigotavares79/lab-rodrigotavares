@@ -140,3 +140,10 @@ Aceitar um risco exige uma Carta de Risco (PDF ou DOCX) e a aprovação de algu�
 - **Parâmetros da política** (prazo de tratamento e periodicidade de revisão por nível): consulta com `ler`, alteração com `gerirUsuarios`. Nível mais grave tem revisão igual ou mais frequente que um mais leve.
 - **Perguntas dos assessments**: cadastrar, corrigir e ativar/desativar exige `gerirUsuarios`. Texto e tipo só mudam enquanto a pergunta não tem respostas; depois, desativa-se e cadastra-se outra. Pergunta não se exclui.
 - Tudo grava em `log_alteracoes` com autor, valor anterior e novo.
+
+## Unidades organizacionais e localidades (B30)
+
+- **Unidades organizacionais** (Administração → Unidades organizacionais): hierarquia Diretoria → Gerência → Área. Cadastrar, editar (nome, sigla, responsável, unidade-mãe do nível certo), desativar e reativar exige `gerirUsuarios`. Unidade não se exclui e só se desativa sem unidades ativas abaixo; o nível não muda depois de cadastrado.
+- **Localidades** (Administração → Localidades): sede, escola, clube, unidade de negócio, data center ou outro, com cidade e UF. Mesmas regras de `gerirUsuarios` e de desativação.
+- **Pedidos de inclusão**: o mesmo fluxo dos projetos (B29) vale para unidade e localidade. Quem tem `editarRiscos` pede pelo link embaixo do campo; Administrador ou CISO aprova (podendo ajustar nome, nível, unidade-mãe, tipo, cidade e UF, ou apontar um registro existente) ou recusa com motivo. Quem pediu não decide o próprio pedido.
+- Consulta das listas: qualquer perfil com `ler`.

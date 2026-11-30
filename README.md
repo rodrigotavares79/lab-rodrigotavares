@@ -173,6 +173,23 @@ registrados a partir das respostas.
 - Relatório: `relatorio-assessment/[id]` (sem a moldura, para imprimir ou
   salvar em PDF). Concluído lê a foto gravada na conclusão; antes disso, prévia.
 
+## Gestão de Riscos — Unidades organizacionais e localidades (B30)
+
+Todo risco pertence a uma unidade organizacional (Diretoria → Gerência →
+Área: quem responde) e pode ter uma localidade (onde acontece) e um projeto
+(contexto, agora opcional). Vale também para ativos críticos e assessments.
+
+- Schema: `db/migrations/0038_unidades_localidades.sql` (rode no Neon antes
+  do deploy). Troca `solicitacoes_projeto` por `solicitacoes_cadastro`, que
+  atende projeto, unidade e localidade.
+- Regras: `lib/estruturaRegras.ts` (testes em `tests/estruturaRegras.test.mts`).
+- Telas: Administração → `unidades` e `localidades`; pedidos de inclusão em
+  `components/riscos/SolicitarCadastro.tsx` e `PainelSolicitacoes.tsx`;
+  campos para os formulários em `components/riscos/SeletoresEstrutura.tsx`.
+- API: `GET/POST /api/unidades`, `PATCH /api/unidades/[id]`,
+  `GET/POST /api/localidades`, `PATCH /api/localidades/[id]`,
+  `GET/POST /api/solicitacoes-cadastro`, `POST /api/solicitacoes-cadastro/[id]`.
+
 ## Gestão de Riscos — Cadastros da Administração (B29)
 
 Projetos, solicitações de inclusão de projeto, parâmetros da política e
@@ -187,8 +204,7 @@ alteração direta no banco.
   "Solicitar inclusão" fica embaixo do campo Projeto nos cadastros de risco,
   ativo crítico e assessment (`components/riscos/SolicitarProjeto.tsx`).
 - API: `GET/POST /api/projetos` (`?ativos=1`, `?detalhes=1`),
-  `PATCH /api/projetos/[id]`, `GET/POST /api/projetos/solicitacoes`,
-  `POST /api/projetos/solicitacoes/[id]`, `GET/PUT /api/parametros-riscos`,
+  `PATCH /api/projetos/[id]`, `GET/POST /api/solicitacoes-cadastro` (B30), `GET/PUT /api/parametros-riscos`,
   `GET/POST /api/assessments/perguntas`, `PATCH /api/assessments/perguntas/[id]`.
 - Permissões: seção B29 de `docs/matriz-permissoes.md`.
 
