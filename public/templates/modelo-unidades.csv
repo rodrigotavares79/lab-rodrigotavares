@@ -1,0 +1,4 @@
+﻿Nível;Nome;Sigla;Pertence a;Responsável;E-mail do responsável
+Diretoria;Diretoria de Tecnologia;DTI;;Fulano de Tal;fulano@exemplo.com.br
+Gerência;Gerência de Infraestrutura;GINF;DTI;;
+Área;Redes e Telecom;;DTI > GINF;;

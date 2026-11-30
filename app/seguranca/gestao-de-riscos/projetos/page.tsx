@@ -5,6 +5,7 @@ import Footer from "@/components/Footer";
 import { usePerfilRiscos, SemPermissao } from "@/components/riscos/PermissoesRiscos";
 import { normalizarNomeProjeto, projetoComMesmoNome, validarNomeProjeto } from "@/lib/projetosRegras";
 import PainelSolicitacoes from "@/components/riscos/PainelSolicitacoes";
+import ImportarCadastroCSV from "@/components/riscos/ImportarCadastroCSV";
 
 // B29 · Administração → Projetos: solicitações de inclusão pendentes,
 // cadastro, renomeação e desativação de projetos. Projeto não se exclui:
@@ -120,6 +121,10 @@ export default function Projetos() {
               </div>
             </div>
           )}
+
+          <div style={{ marginTop: "1.25rem" }}>
+            <ImportarCadastroCSV cadastro="projeto" onImportado={carregar} />
+          </div>
 
           <PainelSolicitacoes cadastro="projeto" onDecidido={carregar} />
 

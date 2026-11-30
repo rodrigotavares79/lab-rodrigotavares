@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Footer from "@/components/Footer";
 import { usePerfilRiscos, SemPermissao } from "@/components/riscos/PermissoesRiscos";
 import PainelSolicitacoes from "@/components/riscos/PainelSolicitacoes";
+import ImportarCadastroCSV from "@/components/riscos/ImportarCadastroCSV";
 import { NIVEIS_UNIDADE, NIVEL_PAI, arvoreOrdenada, caminhoUnidade, podeDesativarUnidade, validarUnidade, type Unidade } from "@/lib/estruturaRegras";
 
 // B30 · Administração → Unidades organizacionais: a estrutura Diretoria ->
@@ -153,6 +154,10 @@ export default function Unidades() {
               </div>
             </div>
           )}
+
+          <div style={{ marginTop: "1.25rem" }}>
+            <ImportarCadastroCSV cadastro="unidade" onImportado={carregar} />
+          </div>
 
           {perfil.carregado && <PainelSolicitacoes cadastro="unidade" unidades={todas} onDecidido={carregar} />}
 
