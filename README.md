@@ -225,6 +225,13 @@ Administração → Tipos de ativo: cadastro e manutenção dos tipos usados no 
 ativos críticos (antes fixos no código). Tabela `tipos_ativo` (migração `0040_tipos_ativo.sql`),
 rotas `GET/POST /api/tipos-ativo` e `PATCH /api/tipos-ativo/[id]`, regras em
 `validarTipoAtivo` (`lib/ativosCriticos.ts`).
+
+## Gestão de Riscos — Relatórios por unidade e localidade (B36)
+
+Dashboard, Relatório Executivo, Tendências e KRIs com filtro por unidade organizacional
+(somando as de baixo), localidade e projeto (`components/riscos/FiltrosEscopo.tsx`,
+`lib/escopoRiscos.ts`, `lib/escopoServidor.ts`). Fotos mensais por unidade:
+`db/migrations/0041_fotos_por_unidade.sql`.
 ## Gestão de Riscos — Cadastros da Administração (B29)
 
 Projetos, solicitações de inclusão de projeto, parâmetros da política e

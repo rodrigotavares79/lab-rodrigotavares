@@ -16,9 +16,10 @@ import { SeloFaixa, MiniGrafico } from "./KriVisual";
 export const BASE = "/seguranca/gestao-de-riscos";
 
 /** Monta o link da lista de riscos já filtrada, preservando o projeto escolhido. */
-export function linkRiscos(params: Record<string, string | number>, projetoId: string): string {
-  const q = new URLSearchParams();
-  if (projetoId) q.set("projetoId", projetoId);
+// B36: o segundo argumento é a query string do escopo ("unidade=5&projetoId=2");
+// só dígitos ainda vale como projetoId (chamadas antigas).
+export function linkRiscos(params: Record<string, string | number>, escopo: string): string {
+  const q = new URLSearchParams(/^\d+$/.test(escopo) ? `projetoId=${escopo}` : escopo);
   for (const [k, v] of Object.entries(params)) q.set(k, String(v));
   return `${BASE}/riscos?${q.toString()}`;
 }

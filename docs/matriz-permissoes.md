@@ -177,3 +177,10 @@ Aceitar um risco exige uma Carta de Risco (PDF ou DOCX) e a aprovação de algu�
 - Os tipos ficam na tabela `tipos_ativo` (migração 0040), com a carga inicial Sistema, Processo, Infraestrutura, Dados e Fornecedor. `sistemas_criticos.tipo` é chave estrangeira para o nome do tipo, com `ON UPDATE CASCADE`: renomear um tipo renomeia nos ativos que o usam.
 - Tipo não se exclui. Desativado, some da lista de ativos novos; os ativos que já o usam continuam com ele e podem ser editados sem trocar de tipo. Pelo menos um tipo fica sempre ativo. Nome único, sem diferenciar maiúsculas, acentos e espaços.
 - Tudo grava em `log_alteracoes`.
+
+## Relatórios e dashboard por unidade e localidade (B36)
+
+- Dashboard, Relatório Executivo, Tendências e KRIs filtram por **unidade organizacional** (a unidade escolhida soma as que estão abaixo dela; "Sem unidade definida" também é um recorte), **localidade** ("Corporativo" = sem localidade) e **projeto**. Mesmas permissões de antes (`ler`).
+- APIs: `/api/dashboard`, `/api/relatorio` e `/api/evolucao-riscos` aceitam `?unidade=<id|sem>&localidade=<id|corp>&projetoId=<id>`; `lib/escopoRiscos.ts` (regras) e `lib/escopoServidor.ts` (lista de riscos do recorte). Os indicadores (`lib/indicadoresRiscos.ts`) usam a mesma lista, então números e links para a lista de riscos batem.
+- Dashboard: consolidado por unidade (na unidade logo abaixo da Presidência ou da unidade filtrada; clique abre o recorte) além do consolidado por projeto.
+- Fotos mensais (B22) passam a existir também por unidade (migração 0041, coluna `unidade_id`), gravadas para as unidades com riscos nelas ou abaixo. A série histórica por unidade começa no mês da implantação; com localidade (ou filtros combinados), a tendência mostra só a posição atual.

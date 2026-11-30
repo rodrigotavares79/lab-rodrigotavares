@@ -1,6 +1,8 @@
 import { exigirPermissao } from "@/lib/riscosAuth";
 import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
+import { lerEscopo } from "@/lib/escopoRiscos";
+import { idsDoEscopo } from "@/lib/escopoServidor";
 
 // Riscos por mês (B05), usado na página Tendências. Saiu do Dashboard quando
 // ele virou cockpit.
@@ -8,12 +10,11 @@ export async function GET(request: NextRequest) {
   const guarda = await exigirPermissao("ler");
   if (guarda.resposta) return guarda.resposta;
   try {
-    const projetoParam = request.nextUrl.searchParams.get("projetoId");
-    if (projetoParam && !/^\d+$/.test(projetoParam)) {
-      return NextResponse.json({ error: "projetoId deve ser numérico." }, { status: 400 });
-    }
-    const projetoId = projetoParam ? Number(projetoParam) : null;
+    // B36: mesmo escopo do dashboard (projeto, unidade com as de baixo, localidade).
+    const lido = lerEscopo(request.nextUrl.searchParams);
+    if ("erro" in lido) return NextResponse.json({ error: lido.erro }, { status: 400 });
     const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
+    const ids = await idsDoEscopo(sql as any, lido.escopo);
 
     const evolucao = await sql`
       WITH base AS (
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
           date_trunc('month', NULLIF(data_levantamento::text, '')::date) AS mes_lev,
           date_trunc('month', criado_em AT TIME ZONE 'America/Sao_Paulo') AS mes_cad
         FROM riscos
-        WHERE (${projetoId}::int IS NULL OR projeto_id = ${projetoId}::int)
+        WHERE (${ids}::int[] IS NULL OR id = ANY(${ids}::int[]))
       ),
       meses AS (
         SELECT generate_series(
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
       SELECT COUNT(*)::int AS sem_data
       FROM riscos
       WHERE NULLIF(data_levantamento::text, '') IS NULL
-        AND (${projetoId}::int IS NULL OR projeto_id = ${projetoId}::int)
+        AND (${ids}::int[] IS NULL OR id = ANY(${ids}::int[]))
     `;
 
 

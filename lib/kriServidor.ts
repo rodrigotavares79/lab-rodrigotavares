@@ -49,6 +49,7 @@ export async function listarKris(sql: any, filtro: { riscoId?: number | null; id
   return sql`
     SELECT k.*, r.projeto_id, r.titulo AS risco_titulo, r.gatilho AS risco_gatilho, r.impacto_qualitativo AS risco_nivel,
            r.status AS risco_status, p.nome AS projeto,
+           r.unidade_id AS risco_unidade_id, uo.nome AS risco_unidade, uo.sigla AS risco_unidade_sigla,
            u.referencia AS ultima_referencia, u.valor AS ultimo_valor, u.faixa AS ultima_faixa,
            COALESCE((
              SELECT json_agg(json_build_object('referencia', to_char(h.referencia, 'YYYY-MM-DD'), 'valor', h.valor, 'faixa', h.faixa) ORDER BY h.referencia)
@@ -57,6 +58,7 @@ export async function listarKris(sql: any, filtro: { riscoId?: number | null; id
     FROM kris k
     JOIN riscos r ON r.id = k.risco_id
     LEFT JOIN projetos p ON p.id = r.projeto_id
+    LEFT JOIN unidades_organizacionais uo ON uo.id = r.unidade_id
     LEFT JOIN LATERAL (
       SELECT to_char(referencia, 'YYYY-MM-DD') AS referencia, valor, faixa
       FROM kri_medicoes WHERE kri_id = k.id ORDER BY referencia DESC LIMIT 1

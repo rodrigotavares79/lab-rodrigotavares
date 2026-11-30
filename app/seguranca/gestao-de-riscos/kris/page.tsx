@@ -17,6 +17,8 @@ import {
   type FaixaKri,
 } from "@/lib/kriRisco";
 import { hojeSaoPaulo } from "@/lib/revisaoRisco";
+import { FiltroUnidade, useUnidades } from "@/components/riscos/SeletoresEstrutura";
+import { correspondeUnidade } from "@/lib/estruturaRegras";
 
 // B21 · Indicadores-chave de risco (KRIs): lista com a última medição e a
 // tendência, cadastro a partir do ponto de gatilho de um risco e importação
@@ -38,7 +40,10 @@ type Kri = {
   risco_id: number;
   risco_titulo: string | null;
   risco_gatilho: string | null;
-  projeto: string;
+  projeto: string | null;
+  risco_unidade_id: number | null;
+  risco_unidade: string | null;
+  risco_unidade_sigla: string | null;
   ativo: boolean;
   ultima_referencia: string | null;
   ultimo_valor: number | null;
@@ -72,6 +77,9 @@ export default function Kris() {
   const [kris, setKris] = useState<Kri[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("");
+  // B36: filtro pela unidade do risco (soma as de baixo; "sem" = sem unidade).
+  const [filtroUnidade, setFiltroUnidade] = useState("");
+  const unidades = useUnidades();
   const [msg, setMsg] = useState<string | null>(null);
 
   const [form, setForm] = useState<typeof VAZIO | null>(null);
@@ -177,15 +185,16 @@ export default function Kris() {
 
   const contagem = useMemo(() => {
     const c = { vermelho: 0, amarelo: 0, verde: 0, sem_medicao: 0, atrasada: 0 };
-    for (const k of (kris ?? []).filter((k) => k.ativo)) {
+    for (const k of (kris ?? []).filter((k) => k.ativo && correspondeUnidade(filtroUnidade, k.risco_unidade_id, unidades))) {
       if (k.ultima_faixa) c[k.ultima_faixa]++;
       const s = situacaoMedicao(k.ultima_referencia, k.frequencia, hoje);
       if (s !== "em_dia") c[s]++;
     }
     return c;
-  }, [kris, hoje]);
+  }, [kris, hoje, filtroUnidade, unidades]);
 
   const visiveis = (kris ?? []).filter((k) => {
+    if (!correspondeUnidade(filtroUnidade, k.risco_unidade_id, unidades)) return false;
     if (!filtro) return true;
     if (filtro === "sem_medicao" || filtro === "atrasada") return k.ativo && situacaoMedicao(k.ultima_referencia, k.frequencia, hoje) === filtro;
     return k.ativo && k.ultima_faixa === filtro;
@@ -314,6 +323,12 @@ export default function Kris() {
             </div>
           )}
 
+          {kris && kris.length > 0 && (
+            <div style={{ display: "flex", marginTop: "1rem" }}>
+              <FiltroUnidade id="krisUnidade" valor={filtroUnidade} onChange={setFiltroUnidade} unidades={unidades} style={{ minWidth: "16rem", maxWidth: "24rem", margin: 0 }} />
+            </div>
+          )}
+
           {!kris && !erro && <p className="text-muted" style={{ marginTop: "2rem" }}>Carregando...</p>}
           {erro && <div className="error-banner" style={{ marginTop: "2rem" }}><span className="success-text">{erro}</span></div>}
 
@@ -346,7 +361,7 @@ export default function Kris() {
                               <td style={{ whiteSpace: "normal", minWidth: "14rem" }}>
                                 <Link href={`${BASE}/riscos/${k.risco_id}#kris`} style={{ color: "var(--accent)" }}>#{k.risco_id}</Link>{" "}
                                 {(k.risco_titulo || k.risco_gatilho || "").slice(0, 80)}
-                                <div className="text-muted" style={{ fontSize: "0.75rem" }}>{k.projeto}</div>
+                                <div className="text-muted" style={{ fontSize: "0.75rem" }}>{[k.risco_unidade_sigla || k.risco_unidade || "sem unidade", k.projeto].filter(Boolean).join(" · ")}</div>
                               </td>
                               <td>
                                 {k.ultimo_valor !== null ? `${fmt(k.ultimo_valor)} ${k.unidade}` : "—"}

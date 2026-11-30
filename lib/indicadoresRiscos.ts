@@ -32,7 +32,11 @@
 //   riscos_revisao: última revisão + prazo do nível atual) é anterior a hoje
 //   no fuso de São Paulo.
 //
-// `projetoId` null = todos os projetos.
+// Escopo (B36): projeto, unidade organizacional com as de baixo e localidade;
+// sem escopo = todo o portfólio.
+
+import { ESCOPO_TODOS, type Escopo } from "@/lib/escopoRiscos";
+import { idsDoEscopo } from "@/lib/escopoServidor";
 
 export type IndicadoresRiscos = {
   kpis: {
@@ -70,7 +74,7 @@ const vazio = { melhorou: 0, manteve: 0, piorou: 0 };
 
 // Planos e ações: usados pelo conjunto completo e, sozinhos, pelo menu
 // lateral (que carrega em toda página e não precisa do resto).
-async function resumoPlanos(sql: any, p: number | null) {
+async function resumoPlanos(sql: any, ids: number[] | null) {
   const [linha] = await sql`
       SELECT
         COUNT(*)::int AS total,
@@ -79,14 +83,14 @@ async function resumoPlanos(sql: any, p: number | null) {
         COUNT(*) FILTER (WHERE pa.auditoria_status = 'Pendente')::int AS auditoria_pendentes
       FROM planos_acao pa
       JOIN riscos r ON r.id = pa.risco_id
-      WHERE (${p}::int IS NULL OR r.projeto_id = ${p}::int)
+      WHERE (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
     `;
   return linha;
 }
 
 // Ação atrasada: não concluída, prazo anterior a hoje (fuso de São Paulo),
 // risco ainda ativo. A lista em app/api/acoes-atrasadas usa o mesmo critério.
-async function resumoAcoes(sql: any, p: number | null) {
+async function resumoAcoes(sql: any, ids: number[] | null) {
   const [linha] = await sql`
       SELECT
         COUNT(*)::int AS total,
@@ -99,28 +103,28 @@ async function resumoAcoes(sql: any, p: number | null) {
       FROM acoes a
       JOIN planos_acao pa ON pa.id = a.plano_acao_id
       JOIN riscos r ON r.id = pa.risco_id
-      WHERE (${p}::int IS NULL OR r.projeto_id = ${p}::int)
+      WHERE (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
     `;
   return linha;
 }
 
 // Revisão vencida: risco ativo com próxima revisão anterior a hoje (São
 // Paulo), ou revisão antecipada por KRI no vermelho (B21). A lista em app/api/revisoes-vencidas usa o mesmo critério.
-async function contarRevisoesVencidas(sql: any, p: number | null): Promise<number> {
+async function contarRevisoesVencidas(sql: any, ids: number[] | null): Promise<number> {
   const [linha] = await sql`
       SELECT COUNT(*)::int AS vencidas
       FROM riscos r
       JOIN riscos_revisao rv ON rv.risco_id = r.id
       WHERE r.status <> 'Mitigado'
         AND (rv.proxima_revisao < (now() AT TIME ZONE 'America/Sao_Paulo')::date OR rv.revisao_antecipada)
-        AND (${p}::int IS NULL OR r.projeto_id = ${p}::int)
+        AND (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
     `;
   return linha?.vencidas ?? 0;
 }
 
 // Sem tratamento definido e conformidade com a política (B02). A lista em
 // app/api/sem-tratamento usa o mesmo critério.
-async function resumoTratamento(sql: any, p: number | null) {
+async function resumoTratamento(sql: any, ids: number[] | null) {
   const [linha] = await sql`
       SELECT
         COUNT(*)::int AS total,
@@ -130,7 +134,7 @@ async function resumoTratamento(sql: any, p: number | null) {
             AND prazo_tratamento < (now() AT TIME ZONE 'America/Sao_Paulo')::date
         )::int AS sem_tratamento
       FROM riscos_tratamento
-      WHERE (${p}::int IS NULL OR projeto_id = ${p}::int)
+      WHERE (${ids}::int[] IS NULL OR risco_id = ANY(${ids}::int[]))
     `;
   return linha ?? { total: 0, com_tratamento: 0, sem_tratamento: 0 };
 }
@@ -153,8 +157,13 @@ export async function obterContadoresMenu(
   };
 }
 
-export async function obterIndicadores(sql: any, projetoId: number | null = null): Promise<IndicadoresRiscos> {
-  const p = projetoId;
+export async function obterIndicadores(sql: any, escopo: number | null | Escopo = null): Promise<IndicadoresRiscos> {
+  // B36: número = só o projeto (fotos mensais e chamadas antigas); Escopo =
+  // projeto, unidade (com as de baixo) e localidade. As consultas filtram pela
+  // lista de riscos do escopo (null = todos).
+  const e: Escopo = typeof escopo === "number" ? { ...ESCOPO_TODOS, projetoId: escopo } : escopo ?? ESCOPO_TODOS;
+  const ids = await idsDoEscopo(sql, e);
+  const p = ids;
 
   const [
     [riscos],
@@ -181,7 +190,7 @@ export async function obterIndicadores(sql: any, projetoId: number | null = null
         COUNT(*) FILTER (WHERE status <> 'Mitigado' AND impacto_qualitativo = 'Crítico')::int AS criticos,
         COUNT(*) FILTER (WHERE status <> 'Mitigado' AND impacto_qualitativo = 'Alto')::int AS altos
       FROM riscos
-      WHERE (${p}::int IS NULL OR projeto_id = ${p}::int)
+      WHERE (${ids}::int[] IS NULL OR id = ANY(${ids}::int[]))
     `,
     resumoPlanos(sql, p),
     resumoAcoes(sql, p),
@@ -191,7 +200,7 @@ export async function obterIndicadores(sql: any, projetoId: number | null = null
       SELECT categoria, COUNT(*)::int AS total
       FROM riscos
       WHERE status <> 'Mitigado' AND categoria IS NOT NULL
-        AND (${p}::int IS NULL OR projeto_id = ${p}::int)
+        AND (${ids}::int[] IS NULL OR id = ANY(${ids}::int[]))
       GROUP BY categoria
       ORDER BY total DESC, categoria
     `,
@@ -199,21 +208,21 @@ export async function obterIndicadores(sql: any, projetoId: number | null = null
       SELECT impacto_qualitativo AS nivel, COUNT(*)::int AS total
       FROM riscos
       WHERE status <> 'Mitigado' AND impacto_qualitativo IS NOT NULL
-        AND (${p}::int IS NULL OR projeto_id = ${p}::int)
+        AND (${ids}::int[] IS NULL OR id = ANY(${ids}::int[]))
       GROUP BY impacto_qualitativo
     `,
     sql`
       SELECT nivel_inicial AS nivel, COUNT(*)::int AS total
       FROM riscos
       WHERE nivel_inicial IS NOT NULL
-        AND (${p}::int IS NULL OR projeto_id = ${p}::int)
+        AND (${ids}::int[] IS NULL OR id = ANY(${ids}::int[]))
       GROUP BY nivel_inicial
     `,
     sql`
       SELECT impacto_qualitativo AS nivel, COUNT(*)::int AS total
       FROM riscos
       WHERE impacto_qualitativo IS NOT NULL
-        AND (${p}::int IS NULL OR projeto_id = ${p}::int)
+        AND (${ids}::int[] IS NULL OR id = ANY(${ids}::int[]))
       GROUP BY impacto_qualitativo
     `,
     sql`
@@ -227,7 +236,7 @@ export async function obterIndicadores(sql: any, projetoId: number | null = null
           CASE impacto_qualitativo WHEN 'Baixo' THEN 1 WHEN 'Médio' THEN 2 WHEN 'Alto' THEN 3 WHEN 'Crítico' THEN 4 END AS rank_atual
         FROM riscos
         WHERE nivel_inicial IS NOT NULL AND impacto_qualitativo IS NOT NULL
-          AND (${p}::int IS NULL OR projeto_id = ${p}::int)
+          AND (${ids}::int[] IS NULL OR id = ANY(${ids}::int[]))
       ) t
     `,
     // Posição atual na matriz (após controles); cai para o inerente quando o
@@ -241,7 +250,7 @@ export async function obterIndicadores(sql: any, projetoId: number | null = null
       WHERE status <> 'Mitigado'
         AND COALESCE(prob_nivel_atual, probabilidade) IS NOT NULL
         AND COALESCE(imp_nivel_atual, impacto) IS NOT NULL
-        AND (${p}::int IS NULL OR projeto_id = ${p}::int)
+        AND (${ids}::int[] IS NULL OR id = ANY(${ids}::int[]))
       GROUP BY 1, 2
     `,
     sql`
@@ -250,8 +259,8 @@ export async function obterIndicadores(sql: any, projetoId: number | null = null
              COUNT(r.id) FILTER (WHERE r.status <> 'Mitigado')::int AS ativos,
              COUNT(r.id) FILTER (WHERE r.status <> 'Mitigado' AND r.impacto_qualitativo = 'Crítico')::int AS criticos
       FROM projetos p
-      LEFT JOIN riscos r ON r.projeto_id = p.id
-      WHERE (${p}::int IS NULL OR p.id = ${p}::int)
+      LEFT JOIN riscos r ON r.projeto_id = p.id AND (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
+      WHERE ${ids}::int[] IS NULL OR r.id IS NOT NULL
       GROUP BY p.nome
       ORDER BY p.nome
     `,
@@ -274,7 +283,7 @@ export async function obterIndicadores(sql: any, projetoId: number | null = null
         ON r.nivel_inicial IN ('Crítico', 'Alto')
        AND r.criado_em < q.ini + interval '3 months'
        AND (r.status <> 'Mitigado' OR r.mitigado_em >= q.ini)
-       AND (${p}::int IS NULL OR r.projeto_id = ${p}::int)
+       AND (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
       GROUP BY q.ini
       ORDER BY q.ini
     `,

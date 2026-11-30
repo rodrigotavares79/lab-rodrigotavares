@@ -23,13 +23,13 @@ import { moeda } from "@/lib/exposicaoRisco";
 import { nomeFramework } from "@/lib/catalogoControles";
 import type { FrameworkId } from "@/lib/conformidadeFrameworks";
 import type { LinhaApetite, EstagioTratamento, FaixaPrazo } from "@/lib/cockpitRisco";
+import FiltrosEscopo, { ESCOPO_VAZIO, escopoDaUrl, qsEscopo, type ValorEscopo } from "@/components/riscos/FiltrosEscopo";
 
 // Dashboard (cockpit): a leitura gerencial ao vivo em cinco faixas — comando,
 // onde está o risco, andamento do tratamento, sinais de alerta e governança.
 // Início é a fila de trabalho; Relatório Executivo, o documento para enviar;
 // Tendências, o histórico.
 
-type Projeto = { id: number; nome: string };
 type NivelRisco = { nivel: string; total: number };
 
 type DashboardData = {
@@ -70,7 +70,9 @@ type DashboardData = {
     semDono: number;
     krisSemMedicao: number;
   };
-  consolidado: { projeto: string; projeto_id: number; total: number; ativos: number; criticos: number; acimaTolerancia: number; perdaAnual: number }[];
+  consolidado: { projeto: string; projeto_id: number | null; total: number; ativos: number; criticos: number; acimaTolerancia: number; perdaAnual: number }[];
+  consolidadoUnidades: { unidade: string; unidade_id: number | null; total: number; ativos: number; criticos: number; acimaTolerancia: number; perdaAnual: number }[];
+  tendenciaHistorica: boolean;
 };
 
 const ORDEM_NIVEIS = ["Baixo", "Médio", "Alto", "Crítico"];
@@ -137,23 +139,24 @@ function Painel({ titulo, children, id }: { titulo: string; children: React.Reac
 }
 
 export default function Dashboard() {
-  const [projetos, setProjetos] = useState<Projeto[]>([]);
-  const [projetoId, setProjetoId] = useState("");
+  // B36: escopo (unidade com as de baixo, localidade, projeto); a URL pode já trazer um.
+  const [escopo, setEscopo] = useState<ValorEscopo>(ESCOPO_VAZIO);
+  const [pronto, setPronto] = useState(false);
+  const qs = qsEscopo(escopo);
   const [data, setData] = useState<DashboardData | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/projetos")
-      .then((r) => r.json())
-      .then((d) => setProjetos(d.projetos || []))
-      .catch(() => setProjetos([]));
+    setEscopo(escopoDaUrl());
+    setPronto(true);
   }, []);
 
   useEffect(() => {
+    if (!pronto) return;
     setCarregando(true);
     setErro(null);
-    const url = projetoId ? `/api/dashboard?projetoId=${projetoId}` : "/api/dashboard";
+    const url = qs ? `/api/dashboard?${qs}` : "/api/dashboard";
     fetch(url)
       .then((r) => r.json())
       .then((d) => {
@@ -162,7 +165,7 @@ export default function Dashboard() {
       })
       .catch((e) => setErro(e.message || "Erro ao carregar dashboard."))
       .finally(() => setCarregando(false));
-  }, [projetoId]);
+  }, [qs, pronto]);
 
   const k = data?.kpis;
   const t = data?.tendencia;
@@ -182,17 +185,9 @@ export default function Dashboard() {
           </p>
 
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: "1rem", marginTop: "1.5rem" }}>
-            <div className="form-field" style={{ maxWidth: "20rem", flex: "1 1 14rem", margin: 0 }}>
-              <label htmlFor="filtroProjeto">Projeto</label>
-              <select id="filtroProjeto" value={projetoId} onChange={(e) => setProjetoId(e.target.value)}>
-                <option value="">Todos os Projetos</option>
-                {projetos.map((p) => (
-                  <option key={p.id} value={p.id}>{p.nome}</option>
-                ))}
-              </select>
-            </div>
+            <FiltrosEscopo valor={escopo} onChange={setEscopo} />
             <a
-              href={`${BASE}/relatorio${projetoId ? `?projetoId=${projetoId}` : ""}`}
+              href={`${BASE}/relatorio${qs ? `?${qs}` : ""}`}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-secondary"
@@ -219,7 +214,7 @@ export default function Dashboard() {
             <div className="dash-panel" style={{ marginTop: "2rem" }}>
               <div className="dash-panel-body">
                 <p className="text-muted" style={{ margin: 0 }}>
-                  Nenhum risco cadastrado ainda {projetoId ? "para esse projeto" : ""}. Cadastre riscos na página{" "}
+                  Nenhum risco cadastrado ainda {qs ? "nesse recorte (unidade, localidade ou projeto)" : ""}. Cadastre riscos na página{" "}
                   <a href={`${BASE}/cadastro-de-riscos`}>Cadastro de Riscos</a> para ver os indicadores aqui.
                 </p>
               </div>
@@ -231,12 +226,17 @@ export default function Dashboard() {
               {/* 1. Comando */}
               <section className={s.faixa} aria-labelledby="f1">
                 <h2 id="f1" className={s.tituloFaixa}>Indicadores principais</h2>
+                {!data.tendenciaHistorica && (
+                  <p className="text-muted" style={{ fontSize: "0.8rem", margin: "0 0 0.5rem" }}>
+                    Com filtro de unidade ou localidade, os mini-gráficos mostram só a posição atual: as fotos mensais são do portfólio e de cada projeto.
+                  </p>
+                )}
                 <div className={s.tiles}>
-                  <TileKpi rotulo="Riscos ativos" valor={k.ativos} href={linkRiscos({ ativos: 1 }, projetoId)} serie={t.ativos} meses={t.meses} nota={`${k.mitigados} ${k.mitigados === 1 ? "mitigado" : "mitigados"} · ${k.total} no total`} />
+                  <TileKpi rotulo="Riscos ativos" valor={k.ativos} href={linkRiscos({ ativos: 1 }, qs)} serie={t.ativos} meses={t.meses} nota={`${k.mitigados} ${k.mitigados === 1 ? "mitigado" : "mitigados"} · ${k.total} no total`} />
                   <TileKpi
                     rotulo="Críticos e altos"
                     valor={k.criticosAltos}
-                    href={linkRiscos({ nivel: "critico-alto" }, projetoId)}
+                    href={linkRiscos({ nivel: "critico-alto" }, qs)}
                     serie={t.criticosAltos}
                     meses={t.meses}
                     sentido="menor"
@@ -245,7 +245,7 @@ export default function Dashboard() {
                   <TileKpi
                     rotulo="Acima da tolerância"
                     valor={k.acimaTolerancia}
-                    href={linkRiscos({ apetite: "acima-tolerancia" }, projetoId)}
+                    href={linkRiscos({ apetite: "acima-tolerancia" }, qs)}
                     nota={`${k.acimaApetite} acima do apetite, dentro da tolerância`}
                     alerta={k.acimaTolerancia > 0}
                   />
@@ -282,10 +282,10 @@ export default function Dashboard() {
                 <h2 id="f2" className={s.tituloFaixa}>Onde está o risco</h2>
                 <div className={s.grade2}>
                   <Painel titulo="Matriz de calor (nível atual)">
-                    <MatrizCalor celulas={data.matriz} projetoId={projetoId} />
+                    <MatrizCalor celulas={data.matriz} projetoId={qs} />
                   </Painel>
                   <Painel titulo={`Apetite por categoria${data.apetite.versao ? ` · versão ${data.apetite.versao}` : ""}`}>
-                    <ApetitePorCategoria linhas={data.apetite.porCategoria} projetoId={projetoId} />
+                    <ApetitePorCategoria linhas={data.apetite.porCategoria} projetoId={qs} />
                   </Painel>
                 </div>
               </section>
@@ -295,13 +295,13 @@ export default function Dashboard() {
                 <h2 id="f3" className={s.tituloFaixa}>O tratamento está andando?</h2>
                 <div className={s.grade3}>
                   <Painel titulo="Funil do tratamento">
-                    <FunilTratamento funil={data.funil} projetoId={projetoId} />
+                    <FunilTratamento funil={data.funil} projetoId={qs} />
                   </Painel>
                   <Painel titulo="Ações por prazo">
                     <AcoesPorPrazo prazos={data.acoesPrazo} />
                   </Painel>
                   <Painel titulo="Aceitações de risco">
-                    <Aceitacoes a={data.aceitacoes} projetoId={projetoId} />
+                    <Aceitacoes a={data.aceitacoes} projetoId={qs} />
                   </Painel>
                 </div>
                 <Painel titulo="Nível inerente x nível atual">
@@ -340,7 +340,7 @@ export default function Dashboard() {
                         { rotulo: "Revisões vencidas ou antecipadas", n: pend.revisoesVencidas, href: `${BASE}/revisoes-vencidas` },
                         { rotulo: "Planos aguardando auditoria", n: pend.auditoriaPendentes, href: `${BASE}/auditoria` },
                         { rotulo: "Aceitações aguardando aprovação", n: pend.aceitacoesPendentes, href: `${BASE}/aceitacoes-pendentes` },
-                        { rotulo: "Riscos ativos sem dono", n: pend.semDono, href: linkRiscos({ dono: "sem" }, projetoId) },
+                        { rotulo: "Riscos ativos sem dono", n: pend.semDono, href: linkRiscos({ dono: "sem" }, qs) },
                         { rotulo: "KRIs com medição atrasada", n: pend.krisSemMedicao, href: `${BASE}/kris` },
                         {
                           rotulo: "Versão de apetite aguardando o CISO",
@@ -352,7 +352,47 @@ export default function Dashboard() {
                   </Painel>
                 </div>
 
-                {!projetoId && data.consolidado.length > 0 && (
+                {data.consolidadoUnidades.length > 0 && (
+                  <Painel titulo={escopo.unidade && escopo.unidade !== "sem" ? "Consolidado pelas unidades abaixo" : "Consolidado por unidade organizacional"}>
+                    <table className="dash-table">
+                      <thead>
+                        <tr>
+                          <th>Unidade</th>
+                          <th style={{ textAlign: "right" }}>Ativos</th>
+                          <th style={{ textAlign: "right" }}>Críticos</th>
+                          <th style={{ textAlign: "right" }}>Acima da tolerância</th>
+                          <th style={{ textAlign: "right" }}>Perda anual esperada</th>
+                          <th style={{ textAlign: "right" }}>Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.consolidadoUnidades.map((c) => (
+                          <tr key={`${c.unidade_id}-${c.unidade}`}>
+                            <td>
+                              <button
+                                type="button"
+                                onClick={() => setEscopo({ ...escopo, unidade: c.unidade_id === null ? "sem" : String(c.unidade_id) })}
+                                style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--rs-primaria)", cursor: "pointer", fontWeight: 600, textAlign: "left" }}
+                                title="Ver o dashboard só desta unidade (e das que estão abaixo dela)"
+                              >
+                                {c.unidade}
+                              </button>
+                            </td>
+                            <td style={{ textAlign: "right" }}>{c.ativos}</td>
+                            <td style={{ textAlign: "right" }}>{c.criticos}</td>
+                            <td style={{ textAlign: "right", color: c.acimaTolerancia ? "var(--rs-perigo)" : undefined, fontWeight: c.acimaTolerancia ? 700 : undefined }}>
+                              {c.acimaTolerancia ? `▲▲ ${c.acimaTolerancia}` : 0}
+                            </td>
+                            <td style={{ textAlign: "right" }}>{c.perdaAnual ? moeda(c.perdaAnual, true) : "—"}</td>
+                            <td style={{ textAlign: "right" }}>{c.total}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </Painel>
+                )}
+
+                {!escopo.projetoId && data.consolidado.length > 0 && (
                   <Painel titulo="Consolidado por projeto">
                     <table className="dash-table">
                       <thead>
@@ -371,7 +411,7 @@ export default function Dashboard() {
                             <td>
                               <button
                                 type="button"
-                                onClick={() => setProjetoId(String(c.projeto_id))}
+                                onClick={() => c.projeto_id !== null && setEscopo({ ...escopo, projetoId: String(c.projeto_id) })}
                                 style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--rs-primaria)", cursor: "pointer", fontWeight: 600 }}
                                 title="Ver o dashboard só deste projeto"
                               >

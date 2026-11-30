@@ -5,6 +5,7 @@ import { referenciaDaFoto } from "@/lib/fotosIndicadores";
 import { hojeSaoPaulo } from "@/lib/revisaoRisco";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 // B22 · Rotina diária (vercel.json): atualiza a foto do mês corrente; no dia
 // 1, grava o fechamento do mês anterior. Não usa exigirPermissao porque quem

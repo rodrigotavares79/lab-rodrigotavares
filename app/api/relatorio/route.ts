@@ -10,10 +10,13 @@ import { altosOuCriticos, mesesAte, type FotoIndicadores } from "@/lib/fotosIndi
 import { recomendacoes } from "@/lib/recomendacoesRisco";
 import { hojeSaoPaulo } from "@/lib/revisaoRisco";
 import { cobertura } from "@/lib/mapeamentoControles";
+import { chaveFoto, descreverEscopo, escopoTemFotos, escopoVazio, lerEscopo } from "@/lib/escopoRiscos";
+import { idsDoEscopo, nomesDoEscopo } from "@/lib/escopoServidor";
 
 export const dynamic = "force-dynamic";
 
-// B26 · Relatório Executivo. projetoId opcional: sem ele, o portfólio
+// B26 · Relatório Executivo. B36: escopo opcional (?projetoId=, ?unidade=
+// com as de baixo ou "sem", ?localidade= ou "corp"); sem ele, o portfólio
 // consolidado. Junta indicadores, matriz, tendências (fotos mensais), apetite
 // e tolerância, KRIs, planos e as recomendações priorizadas. A data de
 // referência é a data da emissão (posição do dia, fuso de São Paulo).
@@ -21,71 +24,72 @@ export async function GET(request: NextRequest) {
   const guarda = await exigirPermissao("ler");
   if (guarda.resposta) return guarda.resposta;
   try {
-    const param = request.nextUrl.searchParams.get("projetoId");
-    if (param && !/^\d+$/.test(param)) {
-      return NextResponse.json({ error: "projetoId deve ser numérico." }, { status: 400 });
-    }
-    const p = param ? Number(param) : null;
+    const lido = lerEscopo(request.nextUrl.searchParams);
+    if ("erro" in lido) return NextResponse.json({ error: lido.erro }, { status: 400 });
+    const escopo = lido.escopo;
+    const p = escopo.projetoId;
     const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
 
-    let projeto = "Todos os projetos (consolidado)";
-    if (p !== null) {
-      const projetoRows = await sql`SELECT nome FROM projetos WHERE id = ${p}`;
-      if (projetoRows.length === 0) return NextResponse.json({ error: "Projeto não encontrado." }, { status: 404 });
-      projeto = projetoRows[0].nome;
-    }
+    const nomes = await nomesDoEscopo(sql as any, escopo);
+    if (!nomes) return NextResponse.json({ error: "Projeto, unidade ou localidade não encontrado." }, { status: 404 });
+    const projeto = descreverEscopo(escopo, nomes);
+    const ids = await idsDoEscopo(sql as any, escopo);
+    const comFotos = escopoTemFotos(escopo);
     const hoje = hojeSaoPaulo();
     const meses = mesesAte(hoje.slice(0, 7) + "-01", 12);
 
     const [ind, vig, ativos, semTrat, acoesAtr, aceitPend, aceitVenc, [apetitePend], [semDono], [ctrlNao], todosKris, fotos, planos, exposicao, controlesConf] =
       await Promise.all([
-        obterIndicadores(sql, p),
+        obterIndicadores(sql, escopo),
         limitesVigentes(sql),
         sql`
           SELECT r.id, r.categoria, r.gatilho, r.titulo, r.impacto_qualitativo, r.status, r.dono_nome, r.matrix_score,
                  EXISTS (SELECT 1 FROM planos_acao pa WHERE pa.risco_id = r.id AND pa.status IS DISTINCT FROM 'Concluído') AS tem_plano_aberto
           FROM riscos r
-          WHERE r.status <> 'Mitigado' AND (${p}::int IS NULL OR r.projeto_id = ${p}::int)
+          WHERE r.status <> 'Mitigado' AND (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
           ORDER BY r.matrix_score DESC NULLS LAST, r.id
         `,
         sql`
           SELECT r.id FROM riscos_tratamento t JOIN riscos r ON r.id = t.risco_id
           WHERE t.planos = 0 AND NOT t.aceito_valido
             AND t.prazo_tratamento < (now() AT TIME ZONE 'America/Sao_Paulo')::date
-            AND (${p}::int IS NULL OR r.projeto_id = ${p}::int)
+            AND (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
         `,
         sql`
           SELECT DISTINCT r.id FROM acoes a
           JOIN planos_acao pa ON pa.id = a.plano_acao_id JOIN riscos r ON r.id = pa.risco_id
           WHERE a.status IS DISTINCT FROM 'Concluído' AND r.status <> 'Mitigado'
             AND NULLIF(a.prazo::text, '')::date < (now() AT TIME ZONE 'America/Sao_Paulo')::date
-            AND (${p}::int IS NULL OR r.projeto_id = ${p}::int)
+            AND (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
         `,
         sql`
           SELECT COUNT(*)::int AS n FROM aceitacoes_risco a JOIN riscos r ON r.id = a.risco_id
-          WHERE a.situacao = 'Pendente' AND (${p}::int IS NULL OR r.projeto_id = ${p}::int)
+          WHERE a.situacao = 'Pendente' AND (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
         `,
         sql`
           SELECT r.id FROM aceitacoes_risco a JOIN riscos r ON r.id = a.risco_id
           WHERE a.situacao = 'Aprovada' AND r.status = 'Aceito'
             AND a.valido_ate <= (now() AT TIME ZONE 'America/Sao_Paulo')::date + 60
-            AND (${p}::int IS NULL OR r.projeto_id = ${p}::int)
+            AND (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
         `,
         sql`SELECT versao FROM apetite_versoes WHERE situacao = 'Pendente'`,
-        sql`SELECT COUNT(*)::int AS n FROM riscos WHERE dono_email IS NULL AND status <> 'Mitigado' AND (${p}::int IS NULL OR projeto_id = ${p}::int)`,
+        sql`SELECT COUNT(*)::int AS n FROM riscos WHERE dono_email IS NULL AND status <> 'Mitigado' AND (${ids}::int[] IS NULL OR id = ANY(${ids}::int[]))`,
         sql`
           SELECT COUNT(*)::int AS n FROM riscos r
           WHERE r.status <> 'Mitigado' AND NOT r.sem_controles
             AND NOT EXISTS (SELECT 1 FROM fatores_risco f WHERE f.risco_id = r.id)
-            AND (${p}::int IS NULL OR r.projeto_id = ${p}::int)
+            AND (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
         `,
         listarKris(sql),
-        sql`
-          SELECT to_char(referencia, 'YYYY-MM-DD') AS referencia, dados
-          FROM fotos_indicadores
-          WHERE COALESCE(projeto_id, 0) = ${p ?? 0} AND referencia >= ${meses[0]}
-          ORDER BY referencia
-        `,
+        comFotos
+          ? sql`
+              SELECT to_char(referencia, 'YYYY-MM-DD') AS referencia, dados
+              FROM fotos_indicadores
+              WHERE COALESCE(projeto_id, 0) = ${chaveFoto(escopo).projetoId} AND COALESCE(unidade_id, 0) = ${chaveFoto(escopo).unidadeId}
+              AND referencia >= ${meses[0]}
+              ORDER BY referencia
+            `
+          : Promise.resolve([]),
         sql`
           SELECT pa.id, pa.titulo, pa.status, pa.auditoria_status, pa.risco_id,
                  COUNT(a.id)::int AS total_acoes,
@@ -98,7 +102,7 @@ export async function GET(request: NextRequest) {
           FROM planos_acao pa
           JOIN riscos r ON r.id = pa.risco_id
           LEFT JOIN acoes a ON a.plano_acao_id = pa.id
-          WHERE (${p}::int IS NULL OR r.projeto_id = ${p}::int)
+          WHERE (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
           GROUP BY pa.id
           ORDER BY (pa.status = 'Concluído' AND pa.auditoria_status = 'Conforme'),
                    COUNT(a.id) FILTER (
@@ -115,7 +119,7 @@ export async function GET(request: NextRequest) {
                  EXISTS (SELECT 1 FROM planos_acao pa WHERE pa.risco_id = r.id AND pa.status IS DISTINCT FROM 'Concluído') AS tem_plano_aberto
           FROM riscos r
           WHERE r.status <> 'Mitigado' AND r.exposicao_ale IS NOT NULL
-            AND (${p}::int IS NULL OR r.projeto_id = ${p}::int)
+            AND (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
           ORDER BY r.exposicao_ale DESC
         `,
         // B24: controles confirmados (mapeamento curado) dos riscos ativos do escopo.
@@ -123,7 +127,7 @@ export async function GET(request: NextRequest) {
           SELECT rc.framework, rc.controle_id, rc.status
           FROM riscos_controles rc JOIN riscos r ON r.id = rc.risco_id
           WHERE rc.situacao = 'confirmado' AND r.status <> 'Mitigado'
-            AND (${p}::int IS NULL OR r.projeto_id = ${p}::int)
+            AND (${ids}::int[] IS NULL OR r.id = ANY(${ids}::int[]))
         `,
       ]);
 
@@ -137,7 +141,9 @@ export async function GET(request: NextRequest) {
       .sort((a, b) => (a.situacao === b.situacao ? 0 : a.situacao === "acima_tolerancia" ? -1 : 1));
 
     // KRIs (B21) do escopo
-    const kris = (todosKris as any[]).filter((k) => k.ativo && (p === null || k.projeto_id === p));
+    const kris = (todosKris as any[]).filter(
+      (k) => k.ativo && (comFotos ? p === null || k.projeto_id === p : ids !== null && ids.includes(k.risco_id))
+    );
     const krisAlerta = kris
       .filter((k) => k.ultima_faixa === "vermelho" || k.ultima_faixa === "amarelo")
       .map((k) => ({
@@ -179,7 +185,9 @@ export async function GET(request: NextRequest) {
     const k = ind.kpis;
     return NextResponse.json({
       projeto,
-      consolidado: p === null,
+      consolidado: escopoVazio(escopo),
+      escopo,
+      tendenciaHistorica: comFotos,
       dataReferencia: hoje,
       kpis: {
         total: k.total,

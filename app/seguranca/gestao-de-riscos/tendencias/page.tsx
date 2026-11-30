@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Footer from "@/components/Footer";
 import GraficoLinhas from "@/components/riscos/GraficoLinhas";
 import EvolucaoMensal from "@/components/riscos/EvolucaoMensal";
+import { useUnidades } from "@/components/riscos/SeletoresEstrutura";
+import { arvoreOrdenada } from "@/lib/estruturaRegras";
 import {
   altosOuCriticos,
   conformidadeTratamento,
@@ -13,7 +15,7 @@ import {
 } from "@/lib/fotosIndicadores";
 
 // B22 · Tendências: fotos mensais dos indicadores (6 ou 12 meses), por
-// projeto ou consolidado. A foto do mês corrente é atualizada todo dia e
+// projeto, por unidade organizacional (B36, somando as de baixo) ou consolidado. A foto do mês corrente é atualizada todo dia e
 // fecha no dia 1 do mês seguinte.
 
 // Paleta categórica validada (dataviz) para inerente/atual/projetado e para
@@ -28,6 +30,9 @@ type Foto = { referencia: string; dados: FotoIndicadores; capturado_em: string }
 export default function Tendencias() {
   const [projetos, setProjetos] = useState<{ id: number; nome: string }[]>([]);
   const [projetoId, setProjetoId] = useState("");
+  // B36: tendência de uma unidade (somando as de baixo). Projeto e unidade são alternativos.
+  const [unidadeId, setUnidadeId] = useState("");
+  const unidades = useUnidades();
   const [meses, setMeses] = useState<"6" | "12">("12");
   const [dados, setDados] = useState<{ meses: string[]; fotos: Foto[]; mesAberto: string; podeCapturar: boolean } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -43,6 +48,7 @@ export default function Tendencias() {
   function carregar() {
     const q = new URLSearchParams({ meses });
     if (projetoId) q.set("projetoId", projetoId);
+    else if (unidadeId) q.set("unidade", unidadeId);
     fetch(`/api/fotos-indicadores?${q}`)
       .then((r) => r.json())
       .then((d) => {
@@ -51,7 +57,7 @@ export default function Tendencias() {
       })
       .catch((e) => setErro(e.message || "Erro ao carregar as tendências."));
   }
-  useEffect(carregar, [projetoId, meses]);
+  useEffect(carregar, [projetoId, unidadeId, meses]);
 
   async function capturar() {
     setCapturando(true);
@@ -79,8 +85,17 @@ export default function Tendencias() {
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem", alignItems: "flex-end", marginTop: "1rem" }}>
             <div className="form-field" style={{ minWidth: "14rem" }}>
+              <label htmlFor="tendUnidade">Unidade organizacional</label>
+              <select id="tendUnidade" value={unidadeId} onChange={(e) => { setUnidadeId(e.target.value); if (e.target.value) setProjetoId(""); }}>
+                <option value="">Todas (consolidado)</option>
+                {arvoreOrdenada(unidades).map((u) => (
+                  <option key={u.id} value={u.id}>{"\u00a0\u00a0\u00a0".repeat(u.profundidade)}{u.sigla || u.nome}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-field" style={{ minWidth: "14rem" }}>
               <label htmlFor="tendProjeto">Projeto</label>
-              <select id="tendProjeto" value={projetoId} onChange={(e) => setProjetoId(e.target.value)}>
+              <select id="tendProjeto" value={projetoId} onChange={(e) => { setProjetoId(e.target.value); if (e.target.value) setUnidadeId(""); }}>
                 <option value="">Todos (consolidado)</option>
                 {projetos.map((p) => (
                   <option key={p.id} value={p.id}>{p.nome}</option>
@@ -157,7 +172,7 @@ export default function Tendencias() {
                   maximo={100}
                   series={[{ nome: "Conformidade", cor: C1, valores: s((f) => conformidadeTratamento(f)) }]}
                 />
-                <EvolucaoMensal projetoId={projetoId} />
+                <EvolucaoMensal projetoId={projetoId ? projetoId : unidadeId ? `unidade=${unidadeId}` : ""} />
               </div>
             </>
           )}
