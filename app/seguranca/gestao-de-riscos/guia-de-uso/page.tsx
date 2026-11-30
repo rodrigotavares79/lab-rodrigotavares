@@ -3,7 +3,9 @@ import MatrizRiscos from "@/components/riscos/MatrizRiscos";
 import { ETAPAS_PROCESSO } from "@/lib/politicaRiscos";
 
 // Guia de Uso do módulo Gestão de Riscos: passo a passo por tarefa, na ordem
-// do ciclo de vida do risco, mais a referência técnica. Etapas vêm de
+// do ciclo de vida do risco, mais a referência técnica. Atualizado até a B36
+// (estrutura organizacional, assessments, cadastros da Administração e
+// relatórios por unidade e localidade). Etapas vêm de
 // lib/politicaRiscos (as mesmas da Política e do Processo).
 
 const B = "/seguranca/gestao-de-riscos";
@@ -12,21 +14,24 @@ const SUMARIO: [string, string][] = [
   ["visao-geral", "Visão geral"],
   ["navegar", "1. Início e menu"],
   ["perfis", "2. Perfis de acesso"],
-  ["cadastrar", "3. Cadastrar um risco"],
-  ["importar", "4. Importar riscos (CSV)"],
-  ["matriz", "5. Classificação: matriz 5×5"],
-  ["detalhe", "6. O detalhe do risco"],
-  ["tratar", "7. Tratar: plano de ação ou aceitação"],
-  ["auditoria", "8. Auditoria dos planos"],
-  ["monitorar", "9. Revisão periódica e KRIs"],
-  ["apetite", "10. Apetite e tolerância"],
-  ["exposicao", "11. Exposição financeira"],
-  ["catalogo", "12. Cenários, risco corporativo e repetidos"],
-  ["inventario", "13. Ativos, processos e contatos"],
-  ["frameworks", "14. Frameworks (CIS, NIST, ISO)"],
-  ["dashboard", "15. Dashboard, Tendências e Relatório"],
-  ["trilha", "16. Trilha de auditoria"],
-  ["tecnologia", "17. Tecnologia empregada"],
+  ["estrutura", "3. Unidade, localidade e projeto"],
+  ["cadastrar", "4. Cadastrar um risco"],
+  ["importar", "5. Importar riscos (CSV)"],
+  ["matriz", "6. Classificação: matriz 5×5"],
+  ["detalhe", "7. O detalhe do risco"],
+  ["tratar", "8. Tratar: plano de ação ou aceitação"],
+  ["auditoria", "9. Auditoria dos planos"],
+  ["monitorar", "10. Revisão periódica e KRIs"],
+  ["apetite", "11. Apetite e tolerância"],
+  ["exposicao", "12. Exposição financeira"],
+  ["catalogo", "13. Cenários, risco corporativo e repetidos"],
+  ["inventario", "14. Ativos, processos e contatos"],
+  ["frameworks", "15. Frameworks (CIS, NIST, ISO)"],
+  ["assessments", "16. Assessments de segurança"],
+  ["dashboard", "17. Dashboard, Tendências e Relatório"],
+  ["administracao", "18. Cadastros da Administração"],
+  ["trilha", "19. Trilha de auditoria"],
+  ["tecnologia", "20. Tecnologia empregada"],
   ["faq", "Perguntas frequentes"],
 ];
 
@@ -91,12 +96,13 @@ export default function GuiaDeUso() {
               </thead>
               <tbody>
                 <tr><td>Riscos</td><td>Lista, cadastro, KRIs, catálogo de cenários, ativos e processos, contatos de negócio e riscos repetidos.</td></tr>
-                <tr><td>Acompanhamento</td><td>Filas que pedem ação: KRIs no vermelho, acima da tolerância, revisões vencidas, riscos sem tratamento, sem dono e controles não avaliados.</td></tr>
+                <tr><td>Acompanhamento</td><td>Filas que pedem ação: KRIs no vermelho, acima da tolerância, revisões vencidas, riscos sem tratamento, sem dono, sem unidade e controles não avaliados.</td></tr>
+                <tr><td>Assessments</td><td>Todos os assessments e novo assessment.</td></tr>
                 <tr><td>Planos de Ação</td><td>Todos os planos, ações atrasadas e aceitações pendentes.</td></tr>
                 <tr><td>Auditoria</td><td>Fila de auditoria e relatório de auditoria.</td></tr>
                 <tr><td>Conformidade</td><td>Apetite e tolerância, frameworks, Política e Processo.</td></tr>
                 <tr><td>Relatórios</td><td>Relatório executivo, Dashboard e Tendências.</td></tr>
-                <tr><td>Administração</td><td>Usuários e perfis (só Administrador e CISO).</td></tr>
+                <tr><td>Administração</td><td>Usuários e perfis, unidades organizacionais, localidades, projetos, tipos de ativo, parâmetros da política e perguntas dos assessments (só Administrador e CISO).</td></tr>
               </tbody>
             </table>
             <p>
@@ -119,7 +125,7 @@ export default function GuiaDeUso() {
                 <tr><td>Analista GRC</td><td>Cadastrar e editar riscos, planos, ações e evidências; propor versões do apetite.</td></tr>
                 <tr><td>Auditor</td><td>Auditar planos concluídos; ver auditoria e trilha de alterações.</td></tr>
                 <tr><td>Coordenador e Gerente</td><td>Editar riscos, auditar e aprovar aceitações dentro da sua alçada.</td></tr>
-                <tr><td>CISO</td><td>Tudo do Gerente, mais aceitar riscos Críticos, aprovar o apetite a risco e gerenciar usuários.</td></tr>
+                <tr><td>CISO</td><td>Tudo do Gerente, mais aceitar riscos Críticos, aprovar o apetite a risco, gerenciar usuários e manter os cadastros da Administração.</td></tr>
                 <tr><td>Administrador</td><td>Todas as funções (usado na demonstração).</td></tr>
               </tbody>
             </table>
@@ -147,20 +153,51 @@ export default function GuiaDeUso() {
               aparece travado e deve ser mudado no próprio provedor.
             </p>
 
-            <h2 id="cadastrar">3. Cadastrar um risco</h2>
+            <h2 id="estrutura">3. Unidade, localidade e projeto</h2>
+            <p>
+              Todo risco, ativo e assessment diz <strong>onde está</strong>, em três campos que aparecem em todos os cadastros:
+            </p>
+            <ul>
+              <li>
+                <strong>Unidade organizacional</strong> (obrigatória) — quem responde pelo risco. A estrutura segue o organograma,
+                com os níveis Presidência, Hiperintendência, Superintendência, Diretoria, Gerência Geral, Gerência Executiva,
+                Gerência e Área; uma unidade pode ficar abaixo de qualquer nível superior. Nos relatórios, uma unidade soma as que
+                estão abaixo dela.
+              </li>
+              <li>
+                <strong>Localidade</strong> (opcional) — onde o risco acontece: sede, escola, clube, unidade de negócio, data center.
+                Em branco, vale <em>Corporativo</em>.
+              </li>
+              <li><strong>Projeto</strong> (opcional) — o contexto, quando o risco nasce de um projeto específico.</li>
+            </ul>
+            <p>
+              <strong>Não achou na lista?</strong> Use <em>Solicitar inclusão</em>, embaixo do campo, com uma justificativa. O
+              Administrador ou o CISO aprova (podendo ajustar o pedido ou apontar um cadastro que já existe) ou recusa com motivo; a
+              decisão aparece no mesmo lugar em que você pediu. Ninguém decide o próprio pedido.
+            </p>
+            <p>
+              Para completar riscos antigos, use <strong>Acompanhamento → Riscos sem unidade</strong>. No detalhe do risco, o painel{" "}
+              <em>Onde está o risco</em> define ou troca unidade, localidade e projeto, em qualquer status. Na{" "}
+              <strong>Lista de riscos</strong>, marque vários riscos e defina a unidade (e a localidade) de todos de uma vez. A lista
+              também filtra por unidade (somando as de baixo), localidade e projeto, inclusive &quot;Sem unidade definida&quot; e
+              &quot;Sem projeto&quot;.
+            </p>
+
+            <h2 id="cadastrar">4. Cadastrar um risco</h2>
             <p>
               Em <strong>Riscos → Cadastrar risco</strong>, aba <em>Cadastro Individual</em>:
             </p>
             <ol>
               <li>
-                <strong>Projeto e categoria.</strong> A categoria indica a natureza predominante do risco. Na dúvida entre duas, use a
+                <strong>Unidade, localidade, projeto e categoria.</strong> A unidade é obrigatória; localidade e projeto são opcionais
+                (veja a <a href="#estrutura">seção 3</a>). A categoria indica a natureza predominante do risco. Na dúvida entre duas, use a
                 regra da <a href={`${B}/politica#categorias`}>Política, seção 4</a>: a diferença entre Segurança da Informação e
                 Tecnológico é a presença de um agente de ameaça.
               </li>
               <li>
                 <strong>Cenário: causa, evento e consequência.</strong> O título do risco é montado sozinho no padrão &quot;Risco de
                 [evento] devido a [causa], resultando em [consequência]&quot;. Enquanto você digita, o sistema mostra riscos
-                parecidos do mesmo projeto e cenários do catálogo. Se for o mesmo risco, registre uma nova <em>ocorrência</em> em vez
+                parecidos do mesmo projeto (ou, sem projeto, da mesma unidade) e cenários do catálogo. Se for o mesmo risco, registre uma nova <em>ocorrência</em> em vez
                 de duplicar.
               </li>
               <li>
@@ -169,11 +206,11 @@ export default function GuiaDeUso() {
               </li>
               <li>
                 <strong>Dono do risco e ativo afetado.</strong> O dono é quem decide o tratamento: um usuário do sistema ou um
-                contato de negócio. O ativo ou processo vem do inventário, com a unidade organizacional responsável.
+                contato de negócio. O ativo ou processo vem do inventário: com projeto escolhido, a lista traz os ativos desse projeto e os sem projeto; sem projeto, o inventário inteiro. Cada ativo aparece com a unidade responsável por ele.
               </li>
               <li>
                 <strong>Probabilidade e impacto</strong>, de 1 (Muito Baixo) a 5 (Muito Alto). A pontuação e o nível aparecem na hora
-                (veja a <a href="#matriz">seção 5</a>).
+                (veja a <a href="#matriz">seção 6</a>).
               </li>
               <li>
                 <strong>Controles existentes.</strong> Informe ao menos um controle que já existe ou marque{" "}
@@ -182,13 +219,17 @@ export default function GuiaDeUso() {
             </ol>
             <p className="field-helper">
               O campo <em>Levantado por</em> vem do seu login e não pode ser alterado. O e-mail de confirmação vai só para usuários
-              cadastrados.
+              cadastrados. Um risco também pode nascer de uma resposta de assessment (veja a <a href="#assessments">seção 16</a>).
             </p>
 
-            <h2 id="importar">4. Importar riscos (CSV)</h2>
+            <h2 id="importar">5. Importar riscos (CSV)</h2>
             <p>Para muitos riscos de uma vez, como o resultado de uma auditoria, use a aba <em>Importação em Lote (CSV)</em>:</p>
             <ol>
-              <li>Baixe o modelo CSV e preencha uma linha por risco, mantendo os nomes das colunas.</li>
+              <li>
+                Baixe o modelo CSV e preencha uma linha por risco, mantendo os nomes das colunas. A coluna{" "}
+                <em>Unidade organizacional</em> é obrigatória e aceita a sigla, o nome ou o caminho (&quot;Diretoria &gt; Gerência&quot;);{" "}
+                <em>Localidade</em> em branco vale Corporativo; <em>Projeto</em> é opcional.
+              </li>
               <li>Envie o arquivo e confira a prévia das primeiras linhas.</li>
               <li>
                 Clique em <strong>Importar</strong>. Linhas com erro não bloqueiam as demais; linhas parecidas com riscos já
@@ -196,7 +237,7 @@ export default function GuiaDeUso() {
               </li>
             </ol>
 
-            <h2 id="matriz">5. Classificação: matriz 5×5</h2>
+            <h2 id="matriz">6. Classificação: matriz 5×5</h2>
             <p>
               A pontuação é <strong>Probabilidade × Impacto</strong> (1 a 25) e define o nível pelos critérios da Política:{" "}
               <strong>Baixo</strong> (1 a 4), <strong>Médio</strong> (5 a 9), <strong>Alto</strong> (10 a 16) e{" "}
@@ -208,7 +249,7 @@ export default function GuiaDeUso() {
               um risco é sempre Baixo, Médio, Alto ou Crítico; &quot;Muito Alto&quot; existe só na escala de entrada.
             </p>
 
-            <h2 id="detalhe">6. O detalhe do risco</h2>
+            <h2 id="detalhe">7. O detalhe do risco</h2>
             <p>Clique no número do risco em qualquer lista. A página reúne:</p>
             <ul>
               <li>
@@ -218,7 +259,10 @@ export default function GuiaDeUso() {
                 acima do apetite ou acima da tolerância.
               </li>
               <li>
-                <strong>Responsabilidade:</strong> dono, ponto focal, quem levantou, ativo ou processo e área.
+                <strong>Onde está o risco:</strong> unidade organizacional (com o caminho no organograma), localidade e projeto.
+              </li>
+              <li>
+                <strong>Responsabilidade:</strong> dono, ponto focal, quem levantou, ativo ou processo e a unidade do ativo.
               </li>
               <li>
                 <strong>Fatores de risco e controles.</strong> Cada fator registra uma causa concreta e o controle que a trata, com
@@ -234,7 +278,7 @@ export default function GuiaDeUso() {
               <li><strong>Linha do tempo:</strong> todas as alterações, com quem fez, quando, valor anterior e novo.</li>
             </ul>
 
-            <h2 id="tratar">7. Tratar: plano de ação ou aceitação</h2>
+            <h2 id="tratar">8. Tratar: plano de ação ou aceitação</h2>
             <p>
               Riscos Alto e Crítico precisam de tratamento definido em até 15 dias do cadastro; depois disso entram em{" "}
               <strong>Acompanhamento → Riscos sem tratamento</strong>.
@@ -269,7 +313,7 @@ export default function GuiaDeUso() {
               <li>Aprovada, o risco fica com status <em>Aceito</em>. Quando a validade vence, ele volta para reavaliação.</li>
             </ol>
 
-            <h2 id="auditoria">8. Auditoria dos planos</h2>
+            <h2 id="auditoria">9. Auditoria dos planos</h2>
             <ol>
               <li>Em <strong>Auditoria → Fila de auditoria</strong>, abra um plano concluído.</li>
               <li>Analise as ações e as evidências anexadas.</li>
@@ -282,7 +326,7 @@ export default function GuiaDeUso() {
               tentativa fica registrada. O <strong>Relatório de auditoria</strong> lista as decisões por período.
             </p>
 
-            <h2 id="monitorar">9. Revisão periódica e KRIs</h2>
+            <h2 id="monitorar">10. Revisão periódica e KRIs</h2>
             <p>
               Cada risco ativo tem uma próxima revisão calculada pelo nível: Crítico a cada 30 dias, Alto 90, Médio 180 e Baixo 365.
               As vencidas aparecem em <strong>Acompanhamento → Revisões vencidas</strong>. Para revisar, abra o risco, confira
@@ -295,13 +339,14 @@ export default function GuiaDeUso() {
             <ol>
               <li>Crie o KRI vinculado a um risco, com métrica, unidade, direção (quanto maior pior, ou o contrário), limiares, fonte e frequência.</li>
               <li>Registre as medições à mão ou importe um CSV com várias de uma vez.</li>
+              <li>A lista de KRIs filtra pela unidade do risco (somando as unidades abaixo) e pela situação: vermelho, amarelo, verde, sem medição ou atrasada.</li>
               <li>
                 Se a medição mais recente cair no vermelho, o sistema <strong>antecipa a revisão</strong> do risco vinculado, que
                 entra na fila de revisões vencidas com o motivo.
               </li>
             </ol>
 
-            <h2 id="apetite">10. Apetite e tolerância</h2>
+            <h2 id="apetite">11. Apetite e tolerância</h2>
             <p>
               Em <strong>Conformidade → Apetite e tolerância</strong> ficam os limites por categoria. O nível atual de cada risco é
               comparado com o limite da sua categoria:
@@ -321,7 +366,7 @@ export default function GuiaDeUso() {
               A <a href={`${B}/politica#apetite`}>Política, seção 6</a> traz a tabela vigente e a leitura de cada categoria.
             </p>
 
-            <h2 id="exposicao">11. Exposição financeira</h2>
+            <h2 id="exposicao">12. Exposição financeira</h2>
             <p>
               No painel <em>Exposição financeira</em> do risco, clique em <em>Estimar exposição</em> e informe, em mínimo, provável e
               máximo:
@@ -340,7 +385,7 @@ export default function GuiaDeUso() {
               exemplo calculado estão no <a href={`${B}/processo#apontamento-financeiro`}>Processo</a>.
             </p>
 
-            <h2 id="catalogo">12. Cenários, risco corporativo e repetidos</h2>
+            <h2 id="catalogo">13. Cenários, risco corporativo e repetidos</h2>
             <ul>
               <li>
                 <strong>Catálogo de cenários</strong> — biblioteca de cenários padrão (causa, evento, consequência). Ligar riscos de
@@ -352,16 +397,17 @@ export default function GuiaDeUso() {
                 aos riscos dos projetos. Serve para causas comuns, tratadas uma vez para todos.
               </li>
               <li>
-                <strong>Riscos repetidos</strong> — lista de riscos com o mesmo texto no mesmo projeto. Consolide-os num só: os demais
+                <strong>Riscos repetidos</strong> — lista de riscos com o mesmo texto no mesmo projeto (ou, para riscos sem projeto, na mesma unidade). Consolide-os num só: os demais
                 viram ocorrências do principal, sem perder o histórico.
               </li>
             </ul>
 
-            <h2 id="inventario">13. Ativos, processos e contatos</h2>
+            <h2 id="inventario">14. Ativos, processos e contatos</h2>
             <ul>
               <li>
-                <strong>Ativos e processos</strong> — inventário de sistemas e processos críticos, com unidade organizacional e custo de
-                indisponibilidade por hora. O custo alimenta o cálculo da exposição financeira.
+                <strong>Ativos e processos</strong> — inventário de sistemas e processos críticos, com tipo, unidade organizacional
+                (obrigatória), localidade, projeto (opcional) e custo de indisponibilidade por hora. O custo alimenta o cálculo da
+                exposição financeira. Os tipos são mantidos em <strong>Administração → Tipos de ativo</strong>.
               </li>
               <li>
                 <strong>Contatos de negócio</strong> — donos de risco que não usam o sistema (por exemplo, um diretor de outra área),
@@ -369,7 +415,7 @@ export default function GuiaDeUso() {
               </li>
             </ul>
 
-            <h2 id="frameworks">14. Frameworks (CIS, NIST, ISO)</h2>
+            <h2 id="frameworks">15. Frameworks (CIS, NIST, ISO)</h2>
             <p>
               Em <strong>Conformidade → Frameworks</strong>, cada risco recebe sugestões de controles do CIS Controls v8.1, NIST CSF
               2.0 e ISO/IEC 27001:2022, a partir de uma biblioteca revisada por tema. A sugestão não vale até alguém confirmar:
@@ -384,7 +430,39 @@ export default function GuiaDeUso() {
             </ol>
             <p>Controles confirmados num cenário do catálogo valem como referência para todos os riscos ligados a ele.</p>
 
-            <h2 id="dashboard">15. Dashboard, Tendências e Relatório</h2>
+            <h2 id="assessments">16. Assessments de segurança</h2>
+            <p>
+              Um assessment avalia um ambiente, um projeto ou uma área de negócio com o questionário padrão (17 áreas, de programa e
+              governança a continuidade) e registra os riscos encontrados. Em <strong>Assessments → Novo assessment</strong>:
+            </p>
+            <ol>
+              <li>
+                Informe título, tipo (Ambiente, Projeto ou Área de negócio), unidade organizacional, localidade e projeto (opcionais),
+                escopo, objetivo e as áreas do questionário que se aplicam. Quem cria conduz o assessment.
+              </li>
+              <li>
+                Responda as perguntas: as objetivas com <em>Sim</em>, <em>Não</em>, <em>Parcial</em> ou <em>N/A</em>, as descritivas
+                com texto, e registre evidências e entrevistados. A maturidade por área é calculada a cada resposta.
+              </li>
+              <li>
+                Numa resposta <em>Não</em> ou <em>Parcial</em>, clique em <em>Registrar risco a partir desta resposta</em>: o cadastro abre com unidade,
+                localidade, projeto, categoria, causa e ponto de gatilho vindos da resposta, e o risco fica ligado ao assessment.
+              </li>
+              <li>
+                Com todas as perguntas das áreas escolhidas respondidas, <strong>envie para revisão</strong>. Quem tem perfil de
+                auditoria aprova (o assessment fica <em>Concluído</em> e travado, com uma foto das respostas, da maturidade e dos
+                riscos) ou devolve para Rascunho com motivo. Quem conduziu não revisa o próprio assessment.
+              </li>
+              <li>
+                O <strong>relatório</strong> do assessment (prévia enquanto não é concluído, versão aprovada depois) traz maturidade
+                por área, achados e riscos, pronto para imprimir.
+              </li>
+            </ol>
+            <p className="field-helper">
+              As perguntas do questionário são mantidas em <strong>Administração → Perguntas dos assessments</strong>.
+            </p>
+
+            <h2 id="dashboard">17. Dashboard, Tendências e Relatório</h2>
             <h3>Dashboard (cockpit)</h3>
             <p>Visão gerencial ao vivo, em cinco faixas:</p>
             <ol>
@@ -396,36 +474,91 @@ export default function GuiaDeUso() {
               <li><strong>Onde está o risco:</strong> matriz de calor e apetite por categoria.</li>
               <li><strong>O tratamento está andando?</strong> Funil do tratamento, ações por prazo, aceitações e Inerente × Atual.</li>
               <li><strong>Sinais de alerta:</strong> semáforo dos KRIs e os cinco riscos de maior exposição.</li>
-              <li><strong>Governança:</strong> cobertura por framework, pendências e consolidado por projeto.</li>
+              <li><strong>Governança:</strong> cobertura por framework, pendências e consolidado por unidade e por projeto.</li>
             </ol>
             <p>
               Clique em qualquer número para abrir a lista correspondente <strong>numa nova aba</strong>, sem sair do Dashboard. A
-              lista abre já filtrada e mostra o aviso &quot;Filtro do Dashboard&quot;, com a opção de limpar. O filtro de projeto vale
-              para a página inteira; clicar num projeto do consolidado também filtra.
+              lista abre já filtrada e mostra o aviso &quot;Filtro do Dashboard&quot;, com a opção de limpar.
+            </p>
+            <p>
+              Os filtros de <strong>unidade organizacional</strong> (que soma as unidades abaixo dela), <strong>localidade</strong> e{" "}
+              <strong>projeto</strong> valem para a página inteira e seguem para a lista de riscos e para o Relatório Executivo.
+              O consolidado por unidade mostra as unidades logo abaixo da Presidência — ou, com uma unidade filtrada, as que estão
+              abaixo dela; clicar numa linha aprofunda o filtro. Clicar num projeto do consolidado por projeto também filtra.
             </p>
             <h3>Tendências</h3>
             <p>
               Todo dia o sistema grava uma foto dos indicadores do mês, que fecha no dia 1 do mês seguinte. A tela mostra 6 ou 12
               meses de Alto/Crítico (inerente × atual × projetado), riscos por nível, pendências, conformidade com a política e
-              riscos por mês (pela data de levantamento ou de cadastro). Cada gráfico tem a opção <em>Ver tabela</em>.
+              riscos por mês (pela data de levantamento ou de cadastro). Cada gráfico tem a opção <em>Ver tabela</em>. As fotos são
+              gravadas para o portfólio, para cada projeto e para cada unidade com riscos (somando as de baixo), então a tela filtra
+              por unidade ou por projeto. Com filtro de localidade, ou unidade e projeto combinados, os gráficos do Dashboard e do
+              Relatório mostram só a posição atual.
             </p>
             <h3>Relatório Executivo</h3>
             <p>
-              Em <strong>Relatórios → Relatório executivo</strong>, escolha um projeto ou <em>Todos os projetos</em>. O relatório
+              Em <strong>Relatórios → Relatório executivo</strong>, escolha o recorte — unidade organizacional, localidade e projeto —
+              ou deixe tudo em branco para o portfólio consolidado; o título do relatório diz o recorte. O relatório
               traz resumo, recomendações priorizadas, matriz, tendências, riscos acima da tolerância, KRIs em alerta, exposição
               financeira, cobertura de frameworks e situação dos planos. Use <em>Imprimir / Salvar como PDF</em>; o arquivo sai com a
               data de referência no nome.
             </p>
 
-            <h2 id="trilha">16. Trilha de auditoria</h2>
+            <h2 id="administracao">18. Cadastros da Administração</h2>
             <p>
-              Toda criação, alteração e exclusão em riscos, fatores, planos, ações, auditorias, aceitações, apetite, KRIs e
-              mapeamentos de controles grava quem fez, quando, o campo, o valor anterior e o novo. A trilha aparece na linha do tempo
+              Tudo o que o sistema usa como lista é mantido por tela, sem acesso direto ao banco. Os cadastros ficam no grupo{" "}
+              <strong>Administração</strong> e são exclusivos do Administrador e do CISO:
+            </p>
+            <table className="dash-table tabela-guia">
+              <thead>
+                <tr>
+                  <th>Cadastro</th>
+                  <th>O que mantém</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Usuários e perfis</td><td>Convites, perfis e remoção de acesso (veja a <a href="#perfis">seção 2</a>).</td></tr>
+                <tr><td>Unidades organizacionais</td><td>A árvore do organograma: nível, unidade-mãe, sigla e responsável.</td></tr>
+                <tr><td>Localidades</td><td>Sedes, escolas, clubes, unidades de negócio e data centers, com cidade e UF.</td></tr>
+                <tr><td>Projetos</td><td>Projetos usados em riscos, ativos e assessments.</td></tr>
+                <tr><td>Tipos de ativo</td><td>Os tipos do inventário de ativos; renomear um tipo atualiza os ativos que o usam.</td></tr>
+                <tr><td>Parâmetros da política</td><td>Prazo de tratamento e periodicidade de revisão por nível.</td></tr>
+                <tr><td>Perguntas dos assessments</td><td>O questionário: texto, tipo, área e ativação de cada pergunta.</td></tr>
+              </tbody>
+            </table>
+            <p>
+              Regras comuns: nada é excluído — desative para tirar das listas de cadastro sem perder o histórico; nomes não se repetem
+              (sem diferenciar maiúsculas, acentos e espaços); toda alteração vai para a trilha de auditoria. Os pedidos de inclusão
+              pendentes aparecem na tela de cada cadastro, com contador no menu.
+            </p>
+            <h3>Importação em lote</h3>
+            <p>
+              Em <strong>Unidades organizacionais</strong>, <strong>Localidades</strong> e <strong>Projetos</strong>, o botão{" "}
+              <em>Importar lista (CSV)</em> cadastra vários registros de uma vez:
+            </p>
+            <ol>
+              <li>Baixe o modelo, preencha no Excel ou no Google Sheets e envie o arquivo — ou cole a lista copiada da planilha.</li>
+              <li>
+                Confira a <strong>prévia linha a linha</strong>: <em>Será cadastrado</em>, <em>Já existe</em> ou <em>Com erro</em>, com
+                o motivo.
+              </li>
+              <li>Clique em <em>Cadastrar</em>: só as linhas válidas são gravadas. Até 500 linhas por arquivo.</li>
+            </ol>
+            <p>
+              Nas unidades, a coluna <em>Pertence a</em> aceita o nome, a sigla ou o caminho (por exemplo, &quot;Jurídica &gt;
+              Gerência Executiva Empresarial&quot;); a unidade-mãe pode estar no próprio arquivo, em qualquer linha.
+            </p>
+
+            <h2 id="trilha">19. Trilha de auditoria</h2>
+            <p>
+              Toda criação, alteração e exclusão em riscos, fatores, planos, ações, auditorias, aceitações, apetite, KRIs,
+              mapeamentos de controles, assessments e cadastros da Administração (unidades, localidades, projetos, tipos de ativo,
+              parâmetros e perguntas) grava quem fez, quando, o campo, o valor anterior e o novo. A trilha aparece na linha do tempo
               de cada risco e pode ser exportada em CSV por período em <strong>Auditoria → Relatório de auditoria</strong>. A tabela
               só aceita inclusões: ninguém edita nem apaga o histórico.
             </p>
 
-            <h2 id="tecnologia">17. Tecnologia empregada</h2>
+            <h2 id="tecnologia">20. Tecnologia empregada</h2>
             <p>
               O sistema é uma aplicação web única, escrita em TypeScript, em que as telas e a API rodam no mesmo projeto. As versões
               abaixo são as travadas no <code>package-lock.json</code>.
@@ -451,7 +584,7 @@ export default function GuiaDeUso() {
                 <tr><td>Tradução do login</td><td>@clerk/localizations (pt-BR)</td><td>3.37.11</td><td>Telas de login em português.</td></tr>
                 <tr><td>Arquivos</td><td>Vercel Blob</td><td>2.4.0</td><td>Evidências e Cartas de Risco, em armazenamento privado.</td></tr>
                 <tr><td>E-mail</td><td>Resend (API REST)</td><td>—</td><td>Confirmação de cadastro, só para usuários cadastrados.</td></tr>
-                <tr><td>Importação CSV</td><td>PapaParse</td><td>5.7.0</td><td>Importação de riscos e de medições de KRI.</td></tr>
+                <tr><td>Importação CSV</td><td>PapaParse</td><td>5.7.0</td><td>Importação de riscos, de medições de KRI e dos cadastros da Administração.</td></tr>
                 <tr><td>Gráficos</td><td>SVG próprio</td><td>—</td><td>Dashboard, Tendências e Relatório, sem biblioteca externa.</td></tr>
                 <tr><td>Estilo</td><td>CSS global e CSS Modules; Inter e IBM Plex Mono (next/font)</td><td>—</td><td>Visual do módulo, sem framework de UI.</td></tr>
                 <tr><td>Rotinas agendadas</td><td>Vercel Cron</td><td>—</td><td>Foto diária dos indicadores (<code>/api/cron/fotos-mensais</code>).</td></tr>
@@ -471,7 +604,9 @@ export default function GuiaDeUso() {
                 <strong>Motores de cálculo puros</strong> em <code>lib/</code>, sem acesso ao banco e cobertos por testes: matriz e
                 níveis (<code>metodologiaRisco</code>), apetite (<code>apetiteRisco</code>), KRIs (<code>kriRisco</code>), exposição
                 (<code>exposicaoRisco</code>), indicadores (<code>indicadoresRiscos</code>, fonte única do Início, Dashboard e
-                Relatório) e o texto da Política e do Processo (<code>politicaRiscos</code>).
+                Relatório), estrutura organizacional (<code>estruturaRegras</code>), recorte dos relatórios por unidade, localidade e
+                projeto (<code>escopoRiscos</code>), assessments (<code>assessmentRegras</code>), importação em lote
+                (<code>importacaoCadastros</code>) e o texto da Política e do Processo (<code>politicaRiscos</code>).
               </li>
               <li>
                 <strong>Trilha de auditoria no banco.</strong> Cada alteração roda numa transação que identifica o usuário; gatilhos do
@@ -497,12 +632,15 @@ export default function GuiaDeUso() {
                 <tr><td><code>planos_acao</code>, <code>acoes</code></td><td>Planos de ação e suas ações.</td></tr>
                 <tr><td><code>planos_acao_evidencias</code>, <code>planos_acao_auditorias</code></td><td>Evidências (com SHA-256) e decisões de auditoria.</td></tr>
                 <tr><td><code>aceitacoes_risco</code></td><td>Aceitações, aprovador, validade e Carta de Risco.</td></tr>
-                <tr><td><code>sistemas_criticos</code>, <code>contatos_risco</code></td><td>Inventário de ativos e processos e contatos de negócio.</td></tr>
+                <tr><td><code>sistemas_criticos</code>, <code>tipos_ativo</code>, <code>contatos_risco</code></td><td>Inventário de ativos e processos, tipos de ativo e contatos de negócio.</td></tr>
+                <tr><td><code>unidades_organizacionais</code>, <code>localidades</code>, <code>projetos</code></td><td>Estrutura: organograma, localidades e projetos.</td></tr>
+                <tr><td><code>solicitacoes_cadastro</code></td><td>Pedidos de inclusão de unidade, localidade e projeto, com a decisão.</td></tr>
+                <tr><td><code>assessments</code>, <code>assessment_perguntas</code>, <code>assessment_respostas</code>, <code>assessment_riscos</code></td><td>Assessments, questionário, respostas e riscos registrados a partir deles.</td></tr>
                 <tr><td><code>cenarios_risco</code>, <code>ocorrencias_risco</code>, <code>riscos_consolidados</code></td><td>Catálogo de cenários, ocorrências e consolidação de repetidos.</td></tr>
                 <tr><td><code>apetite_versoes</code>, <code>apetite_limites</code></td><td>Versões do apetite e limites por categoria.</td></tr>
                 <tr><td><code>kris</code>, <code>kri_medicoes</code></td><td>Indicadores e suas medições.</td></tr>
                 <tr><td><code>riscos_controles</code>, <code>cenario_controles</code></td><td>Controles de frameworks confirmados ou descartados.</td></tr>
-                <tr><td><code>fotos_indicadores</code></td><td>Foto mensal dos indicadores por projeto.</td></tr>
+                <tr><td><code>fotos_indicadores</code></td><td>Foto mensal dos indicadores do portfólio, por projeto e por unidade.</td></tr>
                 <tr><td><code>parametros_politica</code>, <code>parametros_revisao</code></td><td>Prazo de tratamento e prazos de revisão por nível.</td></tr>
                 <tr><td><code>log_alteracoes</code></td><td>Trilha de auditoria (só inclusão).</td></tr>
               </tbody>
@@ -554,8 +692,20 @@ export default function GuiaDeUso() {
                 antecipa a revisão. O motivo aparece na fila e no risco.
               </li>
               <li>
-                <strong>O Dashboard e o Início mostram números diferentes?</strong> Não deveriam: os dois leem a mesma fonte de
-                indicadores. Confira se o filtro de projeto é o mesmo nas duas telas.
+                <strong>O Dashboard e o Início mostram números diferentes?</strong> Os dois leem a mesma fonte de indicadores, mas o
+                Início mostra sempre o portfólio inteiro. Confira se há filtro de unidade, localidade ou projeto no Dashboard.
+              </li>
+              <li>
+                <strong>Não acho a unidade, a localidade ou o projeto no cadastro.</strong> Use <em>Solicitar inclusão</em> embaixo do
+                campo; o Administrador ou o CISO decide e a resposta aparece no mesmo lugar.
+              </li>
+              <li>
+                <strong>Por que a tendência de uma unidade tem poucos meses?</strong> As fotos por unidade começaram em novembro de
+                2026; a série cresce a cada mês. O portfólio e os projetos têm o histórico completo.
+              </li>
+              <li>
+                <strong>Por que não consigo escolher um tipo de ativo?</strong> Ele pode ter sido desativado em Administração → Tipos
+                de ativo; ativos que já o usam continuam com ele.
               </li>
             </ul>
           </div>
