@@ -13,7 +13,8 @@ export async function GET(request: NextRequest) {
     const pid = projetoId && /^\d+$/.test(projetoId) ? Number(projetoId) : null;
     const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
     const rows = await sql`
-      SELECT s.id, s.nome, s.tipo, s.area_responsavel, s.custo_indisponibilidade_hora, s.custo_restauracao_hora_homem,
+      SELECT s.id, s.nome, s.tipo,
+             (SELECT COALESCE(sigla, nome) FROM unidades_organizacionais WHERE id = s.unidade_id) AS unidade, s.custo_indisponibilidade_hora, s.custo_restauracao_hora_homem,
              s.projeto_id, p.nome AS projeto
       FROM sistemas_criticos s
       LEFT JOIN projetos p ON p.id = s.projeto_id

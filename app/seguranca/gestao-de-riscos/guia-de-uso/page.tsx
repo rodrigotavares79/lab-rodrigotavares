@@ -169,7 +169,7 @@ export default function GuiaDeUso() {
               </li>
               <li>
                 <strong>Dono do risco e ativo afetado.</strong> O dono é quem decide o tratamento: um usuário do sistema ou um
-                contato de negócio. O ativo ou processo vem do inventário, com a área responsável.
+                contato de negócio. O ativo ou processo vem do inventário, com a unidade organizacional responsável.
               </li>
               <li>
                 <strong>Probabilidade e impacto</strong>, de 1 (Muito Baixo) a 5 (Muito Alto). A pontuação e o nível aparecem na hora
@@ -360,7 +360,7 @@ export default function GuiaDeUso() {
             <h2 id="inventario">13. Ativos, processos e contatos</h2>
             <ul>
               <li>
-                <strong>Ativos e processos</strong> — inventário de sistemas e processos críticos, com área responsável e custo de
+                <strong>Ativos e processos</strong> — inventário de sistemas e processos críticos, com unidade organizacional e custo de
                 indisponibilidade por hora. O custo alimenta o cálculo da exposição financeira.
               </li>
               <li>

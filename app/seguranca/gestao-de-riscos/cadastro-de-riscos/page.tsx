@@ -44,7 +44,7 @@ type SistemaCritico = {
   id: number;
   nome: string;
   tipo?: string | null;
-  area_responsavel?: string | null;
+  unidade?: string | null;
   custo_indisponibilidade_hora: number | string | null;
   custo_restauracao_hora_homem: number | string | null;
 };
@@ -644,7 +644,7 @@ export default function CadastroDeRiscos() {
                       <option key={s.id} value={s.id}>
                         {s.nome}
                         {s.tipo ? ` · ${s.tipo}` : ""}
-                        {s.area_responsavel ? ` · ${s.area_responsavel}` : ""}
+                        {s.unidade ? ` · ${s.unidade}` : ""}
                         {!projetoId && s.projeto ? ` · ${s.projeto}` : ""}
                       </option>
                     ))}

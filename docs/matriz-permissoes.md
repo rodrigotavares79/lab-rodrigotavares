@@ -165,3 +165,8 @@ Aceitar um risco exige uma Carta de Risco (PDF ou DOCX) e a aprovação de algu�
 - **Importação de riscos por CSV**: coluna "Unidade organizacional" obrigatória (sigla, nome ou caminho "DTI > Gerência"), "Localidade" opcional, "Projeto" opcional.
 - **Riscos repetidos**: a comparação vale dentro do mesmo projeto ou, para riscos sem projeto, dentro da mesma unidade.
 - Menu: "Riscos sem unidade", com contador.
+
+## Unidade do ativo no lugar da área responsável (B34)
+
+- O campo "Área responsável" (texto livre) saiu do inventário de ativos críticos, da lista de riscos e do painel Responsabilidade. Quem cuida do ativo passa a ser a **unidade organizacional do ativo** (B32); na lista de riscos o filtro é o de unidade organizacional.
+- Os 16 ativos existentes foram convertidos: Sistemas → Sistemas Integrados; Infraestrutura → Infraestrutura Digital e Cibersegurança; Comercial → Gerência Geral Comercial; Operações → Operações. A coluna `area_responsavel` continua no banco só como histórico.

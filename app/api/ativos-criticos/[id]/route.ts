@@ -51,7 +51,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     await sql`
       UPDATE sistemas_criticos
       SET projeto_id = ${e.projetoId}, unidade_id = ${e.unidadeId}, localidade_id = ${e.localidadeId},
-          nome = ${a.nome}, tipo = ${a.tipo}, area_responsavel = ${a.areaResponsavel}, descricao = ${a.descricao},
+          nome = ${a.nome}, tipo = ${a.tipo}, descricao = ${a.descricao},
           custo_indisponibilidade_hora = ${a.custoIndisponibilidadeHora},
           custo_restauracao_hora_homem = ${a.custoRestauracaoHoraHomem}
       WHERE id = ${id}

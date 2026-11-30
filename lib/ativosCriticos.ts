@@ -1,6 +1,8 @@
 // B14 · Inventário de ativos e processos críticos e dono do risco.
 //
-// O inventário é a tabela sistemas_criticos ampliada (tipo, área, situação).
+// O inventário é a tabela sistemas_criticos ampliada (tipo, situação). B34: a
+// área responsável em texto livre deu lugar à unidade organizacional do ativo
+// (coluna area_responsavel mantida só como histórico, sem uso nas telas).
 // Só ativos com os dois custos preenchidos entram no cálculo financeiro do
 // risco. Sem imports: o módulo roda direto no `node --test`.
 
@@ -14,7 +16,6 @@ export function tipoAtivoValido(v: unknown): v is TipoAtivo {
 export type DadosAtivo = {
   nome?: unknown;
   tipo?: unknown;
-  areaResponsavel?: unknown;
   descricao?: unknown;
   custoIndisponibilidadeHora?: unknown;
   custoRestauracaoHoraHomem?: unknown;
@@ -23,7 +24,6 @@ export type DadosAtivo = {
 export type AtivoNormalizado = {
   nome: string;
   tipo: TipoAtivo;
-  areaResponsavel: string;
   descricao: string | null;
   custoIndisponibilidadeHora: number | null;
   custoRestauracaoHoraHomem: number | null;
@@ -52,8 +52,6 @@ export function validarAtivo(d: DadosAtivo): { erro: string } | { ativo: AtivoNo
   const nome = textoLimpo(d.nome, 150);
   if (nome.length < 3) return { erro: "Informe o nome do ativo ou processo (pelo menos 3 caracteres)." };
   if (!tipoAtivoValido(d.tipo)) return { erro: `Tipo inválido. Use um de: ${TIPOS_ATIVO.join(", ")}.` };
-  const areaResponsavel = textoLimpo(d.areaResponsavel, 120);
-  if (areaResponsavel.length < 2) return { erro: "Informe a área responsável pelo ativo ou processo." };
   const indisp = custoOuNull(d.custoIndisponibilidadeHora);
   const restaur = custoOuNull(d.custoRestauracaoHoraHomem);
   if (indisp === "invalido" || restaur === "invalido") return { erro: "Os custos devem ser números maiores ou iguais a zero." };
@@ -62,7 +60,7 @@ export function validarAtivo(d: DadosAtivo): { erro: string } | { ativo: AtivoNo
   }
   const descricao = textoLimpo(d.descricao, 2000) || null;
   return {
-    ativo: { nome, tipo: d.tipo, areaResponsavel, descricao, custoIndisponibilidadeHora: indisp, custoRestauracaoHoraHomem: restaur },
+    ativo: { nome, tipo: d.tipo, descricao, custoIndisponibilidadeHora: indisp, custoRestauracaoHoraHomem: restaur },
   };
 }
 
