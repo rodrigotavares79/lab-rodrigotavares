@@ -12,6 +12,7 @@ import AceitacaoRisco from "@/components/riscos/AceitacaoRisco";
 import CenarioRisco from "@/components/riscos/CenarioRisco";
 import OcorrenciasRisco from "@/components/riscos/OcorrenciasRisco";
 import ResponsabilidadeRisco from "@/components/riscos/ResponsabilidadeRisco";
+import EstruturaRisco from "@/components/riscos/EstruturaRisco";
 import SemControles from "@/components/riscos/SemControles";
 import { podeTrocarAtivo } from "@/lib/ativosCriticos";
 import { OPCOES_TRATAMENTO } from "@/lib/aceitacaoRisco";
@@ -46,8 +47,13 @@ type RiscoDetalhe = {
   revisao_antecipada_motivo?: string | null;
   dias_revisao: number | null;
   proxima_revisao: string | null;
-  projeto_id: number;
-  projeto: string;
+  projeto_id: number | null;
+  projeto: string | null;
+  unidade_id: number | null;
+  unidade: string | null;
+  unidade_caminho: string | null;
+  localidade_id: number | null;
+  localidade: string | null;
   categoria: string | null;
   gatilho: string | null;
   resultado_potencial: string | null;
@@ -1374,9 +1380,15 @@ export default function DetalheDoRisco() {
                     {risco.dono_nome || <a href="#responsabilidade" style={{ color: "var(--danger)" }}>sem dono</a>}
                   </span>
                   <span className={s.chip}>
-                    <span className={s.chipRotulo}>Projeto</span>
-                    {risco.projeto}
+                    <span className={s.chipRotulo}>Unidade</span>
+                    {risco.unidade || <a href="#estrutura" style={{ color: "var(--danger)" }}>sem unidade</a>}
                   </span>
+                  {risco.projeto && (
+                    <span className={s.chip}>
+                      <span className={s.chipRotulo}>Projeto</span>
+                      {risco.projeto}
+                    </span>
+                  )}
                   {risco.categoria && (
                     <span className={s.chip}>
                       <span className={s.chipRotulo}>Categoria</span>
@@ -1389,6 +1401,19 @@ export default function DetalheDoRisco() {
 
             <div className={s.grade}>
               <div className={s.coluna}>
+                <EstruturaRisco
+                  key={`est-${risco.id}-${risco.unidade_id}-${risco.localidade_id}-${risco.projeto_id}`}
+                  riscoId={risco.id}
+                  unidadeId={risco.unidade_id}
+                  unidadeCaminho={risco.unidade_caminho}
+                  localidadeId={risco.localidade_id}
+                  localidade={risco.localidade}
+                  projetoId={risco.projeto_id}
+                  projeto={risco.projeto}
+                  podeEditar={podeEditarRisco}
+                  onAtualizado={carregarRisco}
+                />
+
                 <ResponsabilidadeRisco
                   key={`resp-${risco.id}-${risco.dono_email}-${risco.ponto_focal_email}-${risco.sistema_critico_id}`}
                   riscoId={risco.id}

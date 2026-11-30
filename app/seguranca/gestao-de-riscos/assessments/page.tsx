@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Footer from "@/components/Footer";
 import { usePerfilRiscos } from "@/components/riscos/PermissoesRiscos";
 import SolicitarProjeto from "@/components/riscos/SolicitarProjeto";
+import { SeletorLocalidade, SeletorUnidade } from "@/components/riscos/SeletoresEstrutura";
 import { AREAS_ASSESSMENT, TIPOS_ASSESSMENT, faixaMaturidade, validarNovoAssessment } from "@/lib/assessmentRegras";
 import s from "./assessments.module.css";
 
@@ -25,7 +26,10 @@ type Item = {
   analista_nome: string | null;
   revisor_nome: string | null;
   devolvido_motivo: string | null;
-  projeto: string;
+  projeto: string | null;
+  unidade: string | null;
+  unidade_sigla: string | null;
+  localidade: string | null;
   data_inicio: string | null;
   ultima_atividade: string;
   perguntas: number;
@@ -36,7 +40,7 @@ type Item = {
 
 type Projeto = { id: number; nome: string };
 
-const VAZIO = { titulo: "", tipo: "Projeto", projetoId: "", escopo: "", objetivo: "", dataInicio: "", areas: [...AREAS_ASSESSMENT] as string[] };
+const VAZIO = { titulo: "", tipo: "Projeto", projetoId: "", unidadeId: "", localidadeId: "", escopo: "", objetivo: "", dataInicio: "", areas: [...AREAS_ASSESSMENT] as string[] };
 
 const COR_STATUS: Record<string, string> = { Rascunho: "var(--text-muted)", "Em revisão": "var(--warning-text)", Concluído: "var(--success)" };
 
@@ -142,10 +146,12 @@ export default function Assessments() {
                       {TIPOS_ASSESSMENT.map((t) => <option key={t} value={t}>{t}</option>)}
                     </select>
                   </div>
+                  <SeletorUnidade id="asUnidade" valor={form.unidadeId} onChange={(v) => setForm((f) => f && { ...f, unidadeId: v })} />
+                  <SeletorLocalidade id="asLocalidade" valor={form.localidadeId} onChange={(v) => setForm((f) => f && { ...f, localidadeId: v })} />
                   <div className="form-field">
-                    <label htmlFor="asProjeto">Projeto</label>
+                    <label htmlFor="asProjeto">Projeto (opcional)</label>
                     <select id="asProjeto" value={form.projetoId} onChange={(e) => setForm({ ...form, projetoId: e.target.value })}>
-                      <option value="">Selecione o projeto</option>
+                      <option value="">Nenhum</option>
                       {projetos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
                     </select>
                     <SolicitarProjeto />
@@ -243,7 +249,7 @@ export default function Assessments() {
                               <td style={{ whiteSpace: "normal", minWidth: "16rem" }}>
                                 <Link href={`${BASE}/assessments/${i.id}`} style={{ color: "var(--accent)", fontWeight: 600 }}>{i.codigo}</Link> · {i.titulo}
                                 <div className="text-muted" style={{ fontSize: "0.75rem" }}>
-                                  {i.tipo} · {i.projeto} · {i.areas.length} área{i.areas.length === 1 ? "" : "s"}
+                                  {i.tipo} · {i.unidade_sigla || i.unidade || "sem unidade"}{i.localidade ? ` · ${i.localidade}` : ""}{i.projeto ? ` · ${i.projeto}` : ""} · {i.areas.length} área{i.areas.length === 1 ? "" : "s"}
                                 </div>
                               </td>
                               <td>

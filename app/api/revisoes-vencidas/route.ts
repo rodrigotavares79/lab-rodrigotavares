@@ -22,7 +22,7 @@ export async function GET() {
         rv.revisao_antecipada, rv.revisao_antecipada_motivo
       FROM riscos r
       JOIN riscos_revisao rv ON rv.risco_id = r.id
-      JOIN projetos p ON p.id = r.projeto_id
+      LEFT JOIN projetos p ON p.id = r.projeto_id
       WHERE r.status <> 'Mitigado'
         AND (rv.proxima_revisao < (now() AT TIME ZONE 'America/Sao_Paulo')::date OR rv.revisao_antecipada)
       ORDER BY rv.revisao_antecipada DESC, rv.proxima_revisao ASC, r.id

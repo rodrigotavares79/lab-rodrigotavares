@@ -63,3 +63,54 @@ test("localidade e solicitações de inclusão", () => {
   assert.equal(validarSolicitacaoCadastro({ ...base, cadastro: "projeto" }, U), null);
   assert.match(validarSolicitacaoCadastro({ ...base, cadastro: "pessoa" }, U) ?? "", /inválido/);
 });
+
+test("B32: ativoCompativel, idOpcional e validarEstrutura", async () => {
+  const { ativoCompativel, idOpcional, validarEstrutura } = await import("../lib/estruturaRegras.ts");
+  assert.equal(ativoCompativel(null, 3), true);
+  assert.equal(ativoCompativel(2, null), true);
+  assert.equal(ativoCompativel(2, 3), false);
+  assert.equal(ativoCompativel("2" as any, 2), true);
+  assert.equal(idOpcional(""), null);
+  assert.ok(Number.isNaN(idOpcional("x")));
+  const o = { exigirUnidade: true, unidadesAtivas: [1, 2], localidadesAtivas: [5], projetosAtivos: [9] };
+  assert.match(validarEstrutura({ unidadeId: "", localidadeId: "", projetoId: "" }, o)!, /obrigatória/);
+  assert.equal(validarEstrutura({ unidadeId: "1", localidadeId: "", projetoId: "" }, o), null);
+  assert.match(validarEstrutura({ unidadeId: 3, localidadeId: null, projetoId: null }, o)!, /inativa/);
+  assert.equal(validarEstrutura({ unidadeId: 3, localidadeId: 7, projetoId: 8 }, { ...o, atuais: { unidadeId: 3, localidadeId: 7, projetoId: 8 } }), null);
+  assert.match(validarEstrutura({ unidadeId: 1, localidadeId: 6, projetoId: null }, o)!, /Localidade/);
+  assert.match(validarEstrutura({ unidadeId: 1, localidadeId: null, projetoId: 10 }, o)!, /Projeto/);
+  assert.equal(validarEstrutura({ unidadeId: null, localidadeId: null, projetoId: null }, { ...o, exigirUnidade: false }), null);
+});
+
+test("B32: correspondeUnidade soma as unidades abaixo", async () => {
+  const { correspondeUnidade } = await import("../lib/estruturaRegras.ts");
+  const us = [
+    { id: 1, nome: "D", nivel: "Diretoria" as const, pai_id: null, ativo: true },
+    { id: 2, nome: "G", nivel: "Gerência" as const, pai_id: 1, ativo: true },
+    { id: 3, nome: "A", nivel: "Área" as const, pai_id: 2, ativo: true },
+    { id: 4, nome: "D2", nivel: "Diretoria" as const, pai_id: null, ativo: true },
+  ];
+  assert.equal(correspondeUnidade("", null, us), true);
+  assert.equal(correspondeUnidade("sem", null, us), true);
+  assert.equal(correspondeUnidade("sem", 3, us), false);
+  assert.equal(correspondeUnidade("1", 3, us), true);
+  assert.equal(correspondeUnidade("4", 3, us), false);
+  assert.equal(correspondeUnidade("2", null, us), false);
+});
+
+test("B32: acharUnidadePorTexto por sigla, nome e caminho", async () => {
+  const { acharUnidadePorTexto } = await import("../lib/estruturaRegras.ts");
+  const us = [
+    { id: 1, nome: "Diretoria de TI", sigla: "DTI", nivel: "Diretoria" as const, pai_id: null, ativo: true },
+    { id: 2, nome: "Gerência de Riscos", sigla: null, nivel: "Gerência" as const, pai_id: 1, ativo: true },
+    { id: 3, nome: "Diretoria Financeira", sigla: "DFIN", nivel: "Diretoria" as const, pai_id: null, ativo: true },
+    { id: 4, nome: "Gerência de Riscos", sigla: null, nivel: "Gerência" as const, pai_id: 3, ativo: true },
+    { id: 5, nome: "Antiga", sigla: null, nivel: "Diretoria" as const, pai_id: null, ativo: false },
+  ];
+  assert.deepEqual(acharUnidadePorTexto("dti", us), { id: 1 });
+  assert.deepEqual(acharUnidadePorTexto("Diretoria Financeira", us), { id: 3 });
+  assert.match((acharUnidadePorTexto("Gerencia de Riscos", us) as any).erro, /mais de uma/);
+  assert.deepEqual(acharUnidadePorTexto("DFIN > Gerência de Riscos", us), { id: 4 });
+  assert.match((acharUnidadePorTexto("Antiga", us) as any).erro, /não encontrada/);
+  assert.match((acharUnidadePorTexto("", us) as any).erro, /não informada/);
+});

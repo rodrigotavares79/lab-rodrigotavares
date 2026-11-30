@@ -3,6 +3,7 @@ import { exigirPermissao } from "@/lib/riscosAuth";
 import { sqlAuditado } from "@/lib/sqlAuditado";
 import { podeTrocarAtivo } from "@/lib/ativosCriticos";
 import { resolverDonoRisco } from "@/lib/resolverDono";
+import { ativoCompativel } from "@/lib/estruturaRegras";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
         }
         if (novo !== null) {
           const [ativo] = await sql`SELECT projeto_id, ativo FROM sistemas_criticos WHERE id = ${novo}`;
-          if (!ativo || ativo.projeto_id !== risco.projeto_id) {
+          if (!ativo || !ativoCompativel(risco.projeto_id, ativo.projeto_id)) {
             return NextResponse.json({ error: "O ativo precisa ser do mesmo projeto do risco." }, { status: 400 });
           }
           if (!ativo.ativo) return NextResponse.json({ error: "Este ativo está inativo no inventário." }, { status: 400 });

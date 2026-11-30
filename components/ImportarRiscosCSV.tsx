@@ -4,6 +4,8 @@ import { useState } from "react";
 import Papa from "papaparse";
 
 type LinhaMapeada = {
+  unidade: string;
+  localidade: string;
   projeto: string;
   categoria: string;
   causa: string;
@@ -27,6 +29,9 @@ type LinhaMapeada = {
 
 // mapeia o cabeçalho esperado do CSV (modelo) -> chave interna
 const MAPA_CABECALHOS: [string, keyof LinhaMapeada][] = [
+  ["unidade organizacional", "unidade"],
+  ["unidade", "unidade"],
+  ["localidade", "localidade"],
   ["projeto", "projeto"],
   ["categoria do risco", "categoria"],
   ["causa", "causa"],
@@ -100,9 +105,9 @@ export default function ImportarRiscosCSV() {
           if (match) mapaColunaChave.set(coluna, match[1]);
         }
 
-        if (!Array.from(mapaColunaChave.values()).includes("projeto")) {
+        if (!Array.from(mapaColunaChave.values()).includes("unidade")) {
           setErroParse(
-            "Não encontrei a coluna \"Projeto\" no arquivo. Baixe o modelo e confira os nomes das colunas."
+            "Não encontrei a coluna \"Unidade organizacional\" no arquivo. Baixe o modelo atualizado e confira os nomes das colunas."
           );
           setLinhas([]);
           return;
@@ -114,6 +119,8 @@ export default function ImportarRiscosCSV() {
             linha[chave] = (row[coluna] || "").trim();
           });
           return {
+            unidade: linha.unidade || "",
+            localidade: linha.localidade || "",
             projeto: linha.projeto || "",
             categoria: linha.categoria || "",
             causa: linha.causa || "",
@@ -192,6 +199,8 @@ export default function ImportarRiscosCSV() {
         Cadastre vários riscos de uma vez a partir de uma planilha. Baixe o
         modelo, preencha no Excel (ou Google Sheets) e envie o arquivo aqui.
         Nenhum e-mail de confirmação é enviado para importações em lote.
+        A coluna Unidade organizacional é obrigatória (sigla, nome ou caminho, como "DTI &gt; Gerência");
+        Localidade em branco vale Corporativo; Projeto é opcional.
       </p>
 
       <a
@@ -229,6 +238,8 @@ export default function ImportarRiscosCSV() {
               <thead>
                 <tr>
                   <th>#</th>
+                  <th>Unidade</th>
+                  <th>Localidade</th>
                   <th>Projeto</th>
                   <th>Categoria</th>
                   <th>Levantado Por</th>
@@ -241,6 +252,8 @@ export default function ImportarRiscosCSV() {
                 {linhas.slice(0, 10).map((l, i) => (
                   <tr key={i}>
                     <td>{i + 2}</td>
+                    <td>{l.unidade || "—"}</td>
+                    <td>{l.localidade || "Corporativo"}</td>
                     <td>{l.projeto || "—"}</td>
                     <td>{l.categoria || "—"}</td>
                     <td>{l.levantadoPor || "você (quem importa)"}</td>

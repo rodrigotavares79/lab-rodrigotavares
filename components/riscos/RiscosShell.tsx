@@ -56,6 +56,7 @@ const GRUPOS: GrupoMenu[] = [
       { href: `${BASE}/revisoes-vencidas`, label: "Revisões vencidas", contador: "revisoesVencidas", alerta: true },
       { href: `${BASE}/sem-tratamento`, label: "Riscos sem tratamento", contador: "semTratamento", alerta: true },
       { href: `${BASE}/riscos?dono=sem`, label: "Riscos sem dono", contador: "semDono", alerta: true },
+      { href: `${BASE}/riscos?unidade=sem`, label: "Riscos sem unidade", contador: "semUnidade", alerta: true },
       { href: `${BASE}/riscos?controles=nao-avaliados`, label: "Controles não avaliados", contador: "controlesNaoAvaliados" },
     ],
   },

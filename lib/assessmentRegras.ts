@@ -229,10 +229,11 @@ export function proximoCodigo(existentes: string[]): string {
   return `ASM-${String(max + 1).padStart(3, "0")}`;
 }
 
-export function validarNovoAssessment(d: { titulo?: unknown; tipo?: unknown; projetoId?: unknown; escopo?: unknown; areas?: unknown }): string | null {
+export function validarNovoAssessment(d: { titulo?: unknown; tipo?: unknown; unidadeId?: unknown; escopo?: unknown; areas?: unknown }): string | null {
   if (typeof d.titulo !== "string" || d.titulo.trim().length < 5) return "Informe um título com pelo menos 5 caracteres.";
   if (!TIPOS_ASSESSMENT.includes(d.tipo as any)) return "Tipo de assessment inválido.";
-  if (!Number.isInteger(Number(d.projetoId)) || Number(d.projetoId) <= 0) return "Escolha o projeto.";
+  // B32: unidade organizacional obrigatória; projeto e localidade são opcionais.
+  if (!Number.isInteger(Number(d.unidadeId)) || Number(d.unidadeId) <= 0) return "Escolha a unidade organizacional.";
   if (typeof d.escopo !== "string" || d.escopo.trim().length < 10) return "Descreva o escopo com pelo menos 10 caracteres.";
   if (!Array.isArray(d.areas) || d.areas.length === 0) return "Escolha pelo menos uma área.";
   const invalida = d.areas.find((a) => !(AREAS_ASSESSMENT as readonly string[]).includes(a));

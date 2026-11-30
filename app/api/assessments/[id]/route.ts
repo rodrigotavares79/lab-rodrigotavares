@@ -4,6 +4,7 @@ import { exigirPermissao } from "@/lib/riscosAuth";
 import { sqlAuditado } from "@/lib/sqlAuditado";
 import { AREAS_ASSESSMENT, podeEditar, validarNovoAssessment } from "@/lib/assessmentRegras";
 import { carregarAssessment } from "@/lib/assessmentServidor";
+import { conferirEstrutura } from "@/lib/estruturaServidor";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
   }
 }
 
-// B28 · PATCH: altera título, tipo, projeto, escopo, objetivo, data e áreas
+// B28 · PATCH: altera título, tipo, unidade, localidade e projeto (B32), escopo, objetivo, data e áreas
 // (só em Rascunho). Tirar uma área não apaga as respostas dela.
 export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const guarda = await exigirPermissao("editarRiscos");
@@ -56,16 +57,20 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     const invalido = validarNovoAssessment(d ?? {});
     if (invalido) return NextResponse.json({ error: invalido }, { status: 400 });
     const sql = sqlAuditado(guarda.usuario);
-    const [a] = await sql`SELECT status, projeto_id FROM assessments WHERE id = ${id}`;
+    const [a] = await sql`SELECT status, projeto_id, unidade_id, localidade_id FROM assessments WHERE id = ${id}`;
     if (!a) return NextResponse.json({ error: "Assessment não encontrado." }, { status: 404 });
     if (a.status !== "Rascunho") return NextResponse.json({ error: "Só é possível alterar um assessment em Rascunho." }, { status: 409 });
-    const [projeto] = await sql`SELECT id FROM projetos WHERE id = ${Number(d.projetoId)} AND (ativo OR id = ${a.projeto_id})`;
-    if (!projeto) return NextResponse.json({ error: "Projeto não encontrado ou inativo." }, { status: 404 });
+    const estrutura = await conferirEstrutura(sql, d, {
+      exigirUnidade: true,
+      atuais: { unidadeId: a.unidade_id, localidadeId: a.localidade_id, projetoId: a.projeto_id },
+    });
+    if ("erro" in estrutura) return NextResponse.json({ error: estrutura.erro }, { status: 400 });
     const areas = AREAS_ASSESSMENT.filter((x) => d.areas.includes(x));
     const dataInicio = typeof d.dataInicio === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.dataInicio) ? d.dataInicio : null;
     await sql`
       UPDATE assessments SET
-        titulo = ${String(d.titulo).trim().slice(0, 200)}, tipo = ${d.tipo}, projeto_id = ${projeto.id},
+        titulo = ${String(d.titulo).trim().slice(0, 200)}, tipo = ${d.tipo}, projeto_id = ${estrutura.projetoId},
+        unidade_id = ${estrutura.unidadeId}, localidade_id = ${estrutura.localidadeId},
         escopo = ${String(d.escopo).trim().slice(0, 2000)},
         objetivo = ${typeof d.objetivo === "string" && d.objetivo.trim() ? d.objetivo.trim().slice(0, 2000) : null},
         areas = ${areas}, data_inicio = ${dataInicio}, atualizado_em = now()

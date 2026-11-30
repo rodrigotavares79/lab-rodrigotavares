@@ -155,3 +155,13 @@ Aceitar um risco exige uma Carta de Risco (PDF ou DOCX) e a aprovação de algu�
 - Só as linhas válidas são gravadas. Linhas que já existem ficam como "Já existe"; repetidas no arquivo, com nível, tipo, UF ou e-mail inválido, com unidade-mãe não encontrada, ambígua ou inativa, ou que apontam para registro inativo ficam como "Com erro", com o motivo.
 - Unidades: a coluna "Pertence a" aceita nome, sigla ou caminho ("DTI > GINF"); a unidade-mãe pode estar no próprio arquivo, em qualquer linha, e é gravada antes das filhas.
 - Cada registro importado grava em `log_alteracoes` com o autor, como no cadastro manual.
+
+## Unidade, localidade e projeto nos cadastros (B32)
+
+- **Risco, ativo crítico e assessment** passam a pedir a **unidade organizacional** (obrigatória em todo cadastro novo e em toda edição), a **localidade** (opcional; em branco = Corporativo) e o **projeto** (opcional). Unidade, localidade ou projeto inativos não entram em cadastro novo; o que um registro já tem continua aceito.
+- **Ativo × risco**: o ativo vinculado precisa ser do mesmo projeto do risco quando os dois têm projeto; ativo sem projeto, ou risco sem projeto, combina com qualquer um.
+- **Onde está o risco** (painel na tela do risco): quem tem `editarRiscos` define ou troca unidade, localidade e projeto, em qualquer status, para completar riscos antigos.
+- **Lista de riscos**: filtros por unidade (a unidade escolhida soma as de baixo; "Sem unidade definida" = `?unidade=sem`), localidade (`?localidade=corp` = Corporativo) e "Sem projeto". Quem tem `editarRiscos` marca riscos na lista e define a unidade (e a localidade) de todos de uma vez (`POST /api/riscos/estrutura-lote`, até 500).
+- **Importação de riscos por CSV**: coluna "Unidade organizacional" obrigatória (sigla, nome ou caminho "DTI > Gerência"), "Localidade" opcional, "Projeto" opcional.
+- **Riscos repetidos**: a comparação vale dentro do mesmo projeto ou, para riscos sem projeto, dentro da mesma unidade.
+- Menu: "Riscos sem unidade", com contador.

@@ -20,10 +20,13 @@ export async function GET(request: NextRequest) {
             COALESCE(r.prob_nivel_atual, r.probabilidade)::int AS prob, COALESCE(r.imp_nivel_atual, r.impacto)::int AS imp,
             (SELECT COUNT(*) FROM fatores_risco f WHERE f.risco_id = r.id)::int AS fatores,
             r.dono_email, r.dono_nome, r.dono_contato_id, r.ponto_focal_nome,
-            sc.nome AS ativo, sc.tipo AS ativo_tipo, sc.area_responsavel AS area
+            sc.nome AS ativo, sc.tipo AS ativo_tipo, sc.area_responsavel AS area,
+            r.projeto_id, r.unidade_id, r.localidade_id, uo.nome AS unidade, uo.sigla AS unidade_sigla, lo.nome AS localidade
           FROM riscos r
-          JOIN projetos p ON p.id = r.projeto_id
+          LEFT JOIN projetos p ON p.id = r.projeto_id
           LEFT JOIN sistemas_criticos sc ON sc.id = r.sistema_critico_id
+          LEFT JOIN unidades_organizacionais uo ON uo.id = r.unidade_id
+          LEFT JOIN localidades lo ON lo.id = r.localidade_id
           WHERE r.projeto_id = ${projetoId}
           ORDER BY r.criado_em DESC
         `
@@ -35,10 +38,13 @@ export async function GET(request: NextRequest) {
             COALESCE(r.prob_nivel_atual, r.probabilidade)::int AS prob, COALESCE(r.imp_nivel_atual, r.impacto)::int AS imp,
             (SELECT COUNT(*) FROM fatores_risco f WHERE f.risco_id = r.id)::int AS fatores,
             r.dono_email, r.dono_nome, r.dono_contato_id, r.ponto_focal_nome,
-            sc.nome AS ativo, sc.tipo AS ativo_tipo, sc.area_responsavel AS area
+            sc.nome AS ativo, sc.tipo AS ativo_tipo, sc.area_responsavel AS area,
+            r.projeto_id, r.unidade_id, r.localidade_id, uo.nome AS unidade, uo.sigla AS unidade_sigla, lo.nome AS localidade
           FROM riscos r
-          JOIN projetos p ON p.id = r.projeto_id
+          LEFT JOIN projetos p ON p.id = r.projeto_id
           LEFT JOIN sistemas_criticos sc ON sc.id = r.sistema_critico_id
+          LEFT JOIN unidades_organizacionais uo ON uo.id = r.unidade_id
+          LEFT JOIN localidades lo ON lo.id = r.localidade_id
           ORDER BY r.criado_em DESC
         `;
 

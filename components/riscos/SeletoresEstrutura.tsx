@@ -55,3 +55,30 @@ export function SeletorLocalidade({ id, valor, onChange, pedirInclusao = true }:
     </div>
   );
 }
+
+/** B32 · Lista de unidades para os filtros (carrega uma vez por tela). */
+export function useUnidades(): Unidade[] {
+  const [unidades, setUnidades] = useState<Unidade[]>([]);
+  useEffect(() => {
+    fetch("/api/unidades").then((r) => r.json()).then((d) => setUnidades(d.unidades || [])).catch(() => setUnidades([]));
+  }, []);
+  return unidades;
+}
+
+/** B32 · Filtro por unidade: todas, sem unidade, ou uma unidade (com as de baixo). */
+export function FiltroUnidade({ id, valor, onChange, unidades, style }: { id: string; valor: string; onChange: (v: string) => void; unidades: Unidade[]; style?: React.CSSProperties }) {
+  return (
+    <div className="form-field" style={style}>
+      <label htmlFor={id}>Unidade organizacional</label>
+      <select id={id} value={valor} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Todas</option>
+        <option value="sem">Sem unidade definida</option>
+        {arvoreOrdenada(unidades).map((u) => (
+          <option key={u.id} value={u.id}>
+            {"\u00a0\u00a0\u00a0".repeat(u.profundidade)}{u.sigla || u.nome}{u.ativo ? "" : " (inativa)"}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}

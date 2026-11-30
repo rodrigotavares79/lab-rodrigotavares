@@ -27,6 +27,12 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     const rows = await sql`
       SELECT
         r.id, r.projeto_id, p.nome AS projeto,
+        r.unidade_id, r.localidade_id, lo.nome AS localidade,
+        (WITH RECURSIVE c AS (
+           SELECT id, pai_id, COALESCE(sigla, nome) AS rotulo, 0 AS n FROM unidades_organizacionais WHERE id = r.unidade_id
+           UNION ALL SELECT u.id, u.pai_id, COALESCE(u.sigla, u.nome), c.n + 1 FROM unidades_organizacionais u JOIN c ON u.id = c.pai_id)
+         SELECT string_agg(rotulo, ' › ' ORDER BY n DESC) FROM c) AS unidade_caminho,
+        (SELECT nome FROM unidades_organizacionais WHERE id = r.unidade_id) AS unidade,
         r.categoria, r.gatilho, r.resultado_potencial, r.levantado_por,
         r.causa, r.evento, r.consequencia, r.titulo,
         r.sem_controles, r.sem_controles_justificativa, r.sem_controles_por_email, r.sem_controles_em,
@@ -54,8 +60,9 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
         rv.revisado_em, rv.dias_revisao, to_char(rv.proxima_revisao, 'YYYY-MM-DD') AS proxima_revisao,
         rv.revisao_antecipada, rv.revisao_antecipada_motivo
       FROM riscos r
-      JOIN projetos p ON p.id = r.projeto_id
+      LEFT JOIN projetos p ON p.id = r.projeto_id
       LEFT JOIN sistemas_criticos s ON s.id = r.sistema_critico_id
+      LEFT JOIN localidades lo ON lo.id = r.localidade_id
       LEFT JOIN riscos_revisao rv ON rv.risco_id = r.id
       WHERE r.id = ${id}
     `;

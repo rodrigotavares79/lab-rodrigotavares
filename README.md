@@ -199,6 +199,16 @@ botão **Importar lista (CSV)** em cada tela da Administração, com modelo para
 Regras em `lib/importacaoCadastros.ts` (testes em `tests/importacaoCadastros.test.mts`);
 rota `POST /api/importar-cadastros` (`gerirUsuarios`, `simular` para a prévia).
 
+
+## Gestão de Riscos — Unidade, localidade e projeto nos cadastros (B32)
+
+Riscos, ativos críticos e assessments pedem a unidade organizacional (obrigatória),
+a localidade (opcional, em branco = Corporativo) e o projeto (opcional). Painel
+"Onde está o risco" na tela do risco, filtros e atribuição em lote na lista de riscos,
+coluna "Unidade organizacional" na importação por CSV e item de menu "Riscos sem unidade".
+Regras em `lib/estruturaRegras.ts` (`validarEstrutura`, `ativoCompativel`,
+`correspondeUnidade`, `acharUnidadePorTexto`) e `lib/estruturaServidor.ts` (`conferirEstrutura`).
+
 ## Gestão de Riscos — Cadastros da Administração (B29)
 
 Projetos, solicitações de inclusão de projeto, parâmetros da política e

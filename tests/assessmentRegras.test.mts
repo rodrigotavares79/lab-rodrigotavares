@@ -127,11 +127,12 @@ test("banco de perguntas da migração usa só as áreas conhecidas", () => {
 test("código sequencial e validação do cadastro", () => {
   assert.equal(proximoCodigo([]), "ASM-001");
   assert.equal(proximoCodigo(["ASM-009", "ASM-012", "lixo"]), "ASM-013");
-  const ok = { titulo: "Assessment do ERP", tipo: "Projeto", projetoId: 3, escopo: "Ambiente de produção do ERP", areas: ["Gestão de riscos"] };
+  const ok = { titulo: "Assessment do ERP", tipo: "Projeto", unidadeId: 3, escopo: "Ambiente de produção do ERP", areas: ["Gestão de riscos"] };
   assert.equal(validarNovoAssessment(ok), null);
   assert.match(validarNovoAssessment({ ...ok, areas: [] }) ?? "", /área/);
   assert.match(validarNovoAssessment({ ...ok, areas: ["Inventada"] }) ?? "", /desconhecida/);
   assert.match(validarNovoAssessment({ ...ok, tipo: "Outro" }) ?? "", /Tipo/);
+  assert.match(validarNovoAssessment({ ...ok, unidadeId: "" }) ?? "", /unidade/);
 });
 
 import { validarResposta } from "../lib/assessmentRegras.ts";

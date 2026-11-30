@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Footer from "@/components/Footer";
 import { TIPOS_ATIVO } from "@/lib/ativosCriticos";
 import SolicitarProjeto from "@/components/riscos/SolicitarProjeto";
+import { FiltroUnidade, SeletorLocalidade, SeletorUnidade, useUnidades } from "@/components/riscos/SeletoresEstrutura";
+import { correspondeUnidade } from "@/lib/estruturaRegras";
 
 // B14 · Inventário de ativos e processos críticos. Cada risco aponta para um
 // item daqui (ativo ou processo afetado), e a área responsável do item é a
@@ -13,8 +15,13 @@ import SolicitarProjeto from "@/components/riscos/SolicitarProjeto";
 type Projeto = { id: number; nome: string; ativo?: boolean };
 type Ativo = {
   id: number;
-  projeto_id: number;
-  projeto: string;
+  projeto_id: number | null;
+  projeto: string | null;
+  unidade_id: number | null;
+  unidade: string | null;
+  unidade_sigla: string | null;
+  localidade_id: number | null;
+  localidade: string | null;
   nome: string;
   tipo: string;
   area_responsavel: string | null;
@@ -28,6 +35,8 @@ type Ativo = {
 type Form = {
   id: number | null;
   projetoId: string;
+  unidadeId: string;
+  localidadeId: string;
   nome: string;
   tipo: string;
   areaResponsavel: string;
@@ -39,6 +48,8 @@ type Form = {
 const VAZIO: Form = {
   id: null,
   projetoId: "",
+  unidadeId: "",
+  localidadeId: "",
   nome: "",
   tipo: "Sistema",
   areaResponsavel: "",
@@ -59,6 +70,8 @@ export default function AtivosCriticos() {
   const [erro, setErro] = useState<string | null>(null);
   const [filtroProjeto, setFiltroProjeto] = useState("");
   const [filtroArea, setFiltroArea] = useState("");
+  const [filtroUnidade, setFiltroUnidade] = useState("");
+  const unidades = useUnidades();
   const [mostrarInativos, setMostrarInativos] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -94,6 +107,7 @@ export default function AtivosCriticos() {
   const visiveis = (ativos || []).filter((a) => {
     if (!mostrarInativos && !a.ativo) return false;
     if (filtroProjeto && String(a.projeto_id) !== filtroProjeto) return false;
+    if (!correspondeUnidade(filtroUnidade, a.unidade_id, unidades)) return false;
     if (filtroArea === "__sem__" ? !!a.area_responsavel : filtroArea && a.area_responsavel !== filtroArea) return false;
     return true;
   });
@@ -103,7 +117,9 @@ export default function AtivosCriticos() {
     setErroForm(null);
     setForm({
       id: a.id,
-      projetoId: String(a.projeto_id),
+      projetoId: a.projeto_id ? String(a.projeto_id) : "",
+      unidadeId: a.unidade_id ? String(a.unidade_id) : "",
+      localidadeId: a.localidade_id ? String(a.localidade_id) : "",
       nome: a.nome,
       tipo: a.tipo,
       areaResponsavel: a.area_responsavel || "",
@@ -123,7 +139,7 @@ export default function AtivosCriticos() {
       const r = await fetch(url, {
         method: form.id ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, projetoId: Number(form.projetoId) }),
+        body: JSON.stringify({ ...form, projetoId: form.projetoId || null, unidadeId: form.unidadeId || null, localidadeId: form.localidadeId || null }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "Não foi possível salvar.");
@@ -190,10 +206,12 @@ export default function AtivosCriticos() {
               <div className="dash-panel-header">{form.id ? "Editar ativo ou processo" : "Novo ativo ou processo"}</div>
               <div className="dash-panel-body">
                 <div className="form-grid">
+                  <SeletorUnidade id="atUnidade" valor={form.unidadeId} onChange={(v) => setForm((f) => f && { ...f, unidadeId: v })} />
+                  <SeletorLocalidade id="atLocalidade" valor={form.localidadeId} onChange={(v) => setForm((f) => f && { ...f, localidadeId: v })} />
                   <div className="form-field">
-                    <label htmlFor="atProjeto">Projeto *</label>
-                    <select id="atProjeto" {...campo("projetoId")} disabled={!!form.id}>
-                      <option value="">Selecione</option>
+                    <label htmlFor="atProjeto">Projeto (opcional)</label>
+                    <select id="atProjeto" {...campo("projetoId")} disabled={!!form.id && !!ativos?.find((x) => x.id === form.id)?.projeto_id}>
+                      <option value="">Nenhum</option>
                       {projetos.filter((p) => p.ativo !== false || String(p.id) === String(form.projetoId)).map((p) => (
                         <option key={p.id} value={p.id}>{p.nome}</option>
                       ))}
@@ -253,6 +271,7 @@ export default function AtivosCriticos() {
           )}
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem", marginTop: "1.5rem", alignItems: "flex-end" }}>
+            <FiltroUnidade id="fAtUnidade" valor={filtroUnidade} onChange={setFiltroUnidade} unidades={unidades} style={{ minWidth: "14rem", flex: "1 1 14rem", maxWidth: "20rem" }} />
             <div className="form-field" style={{ minWidth: "14rem", flex: "1 1 14rem", maxWidth: "20rem" }}>
               <label htmlFor="fAtProjeto">Projeto</label>
               <select id="fAtProjeto" value={filtroProjeto} onChange={(e) => setFiltroProjeto(e.target.value)}>
@@ -304,6 +323,7 @@ export default function AtivosCriticos() {
                         <tr>
                           <th>Nome</th>
                           <th>Tipo</th>
+                          <th>Unidade · localidade</th>
                           <th>Projeto</th>
                           <th>Área responsável</th>
                           <th>Indisp./hora</th>
@@ -323,7 +343,11 @@ export default function AtivosCriticos() {
                               )}
                             </td>
                             <td>{a.tipo}</td>
-                            <td>{a.projeto}</td>
+                            <td>
+                              {a.unidade ? (a.unidade_sigla || a.unidade) : <span style={{ color: "var(--danger)" }}>sem unidade</span>}
+                              <div className="text-muted" style={{ fontSize: "0.75rem" }}>{a.localidade || "Corporativo"}</div>
+                            </td>
+                            <td>{a.projeto || <span className="text-muted">—</span>}</td>
                             <td>
                               {a.area_responsavel || <span style={{ color: "var(--danger)" }}>não definida</span>}
                             </td>

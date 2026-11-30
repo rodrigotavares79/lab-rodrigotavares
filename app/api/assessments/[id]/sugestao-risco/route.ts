@@ -35,6 +35,8 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
         evidencia: o.evidencia,
       },
       projetoId: o.projeto_id,
+      unidadeId: o.unidade_id,
+      localidadeId: o.localidade_id,
       sugestao,
     });
   } catch (err) {

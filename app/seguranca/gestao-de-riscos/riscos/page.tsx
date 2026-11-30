@@ -7,11 +7,18 @@ import { usePerfilRiscos } from "@/components/riscos/PermissoesRiscos";
 import BadgeApetite from "@/components/riscos/BadgeApetite";
 import { ROTULO_SITUACAO_APETITE, type SituacaoApetite } from "@/lib/apetiteRisco";
 import { situacaoControles, ROTULO_SITUACAO_CONTROLES, type SituacaoControles } from "@/lib/controlesRisco";
+import { FiltroUnidade, SeletorLocalidade, SeletorUnidade, useUnidades } from "@/components/riscos/SeletoresEstrutura";
+import { correspondeUnidade } from "@/lib/estruturaRegras";
 
 type Projeto = { id: number; nome: string };
 type RiscoLinha = {
   id: number;
-  projeto: string;
+  projeto: string | null;
+  unidade_id?: number | null;
+  unidade?: string | null;
+  unidade_sigla?: string | null;
+  localidade_id?: number | null;
+  localidade?: string | null;
   categoria: string | null;
   gatilho: string | null;
   titulo?: string | null;
@@ -92,6 +99,17 @@ export default function ListaDeRiscos() {
   const [erro, setErro] = useState<string | null>(null);
   const [filtroDono, setFiltroDono] = useState("");
   const [filtroArea, setFiltroArea] = useState("");
+  // B32: unidade (soma as de baixo; "sem" = sem unidade) e localidade ("corp" = corporativo).
+  const [filtroUnidade, setFiltroUnidade] = useState("");
+  const [filtroLocalidade, setFiltroLocalidade] = useState("");
+  const unidades = useUnidades();
+  const [localidades, setLocalidades] = useState<{ id: number; nome: string }[]>([]);
+  const [selecionados, setSelecionados] = useState<number[]>([]);
+  const [loteUnidade, setLoteUnidade] = useState("");
+  const [loteLocalidade, setLoteLocalidade] = useState("");
+  const [loteMsg, setLoteMsg] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [loteSalvando, setLoteSalvando] = useState(false);
+  const [recarga, setRecarga] = useState(0);
   const [filtroControles, setFiltroControles] = useState<"" | SituacaoControles>("");
   // B18: filtro pela situação frente ao apetite/tolerância.
   const [filtroApetite, setFiltroApetite] = useState<"" | SituacaoApetite | "acima">("");
@@ -100,6 +118,10 @@ export default function ListaDeRiscos() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("dono") === "sem") setFiltroDono(SEM_DONO);
+    const un = params.get("unidade");
+    if (un === "sem" || (un && /^\d+$/.test(un))) setFiltroUnidade(un);
+    const lo = params.get("localidade");
+    if (lo === "corp" || (lo && /^\d+$/.test(lo))) setFiltroLocalidade(lo);
     if (params.get("controles") === "nao-avaliados") setFiltroControles("nao_avaliados");
     if (params.get("apetite") === "acima-tolerancia") setFiltroApetite("acima_tolerancia");
     if (params.get("apetite") === "acima") setFiltroApetite("acima");
@@ -142,11 +164,35 @@ export default function ListaDeRiscos() {
     () => [...new Set(riscos.map((r) => r.area).filter((a): a is string => !!a))].sort((a, b) => a.localeCompare(b, "pt-BR")),
     [riscos]
   );
+  // B32: atribuição em lote da unidade (e da localidade) aos riscos marcados.
+  const podeLote = perfil.permissoes.editarRiscos;
+  async function aplicarLote() {
+    setLoteSalvando(true);
+    setLoteMsg(null);
+    try {
+      const corpo: Record<string, unknown> = { ids: selecionados, unidadeId: Number(loteUnidade) };
+      if (loteLocalidade !== "manter") corpo.localidadeId = loteLocalidade ? Number(loteLocalidade) : null;
+      const r = await fetch("/api/riscos/estrutura-lote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Não foi possível salvar.");
+      setLoteMsg({ ok: true, texto: `${d.atualizados} risco(s) atualizado(s).` });
+      setSelecionados([]);
+      setRecarga((x) => x + 1);
+    } catch (e: any) {
+      setLoteMsg({ ok: false, texto: e.message });
+    } finally {
+      setLoteSalvando(false);
+    }
+  }
+
   const visiveis = useMemo(
     () =>
       riscos.filter((r) => {
         if (filtroDono === SEM_DONO ? !!r.dono_email : filtroDono && r.dono_email !== filtroDono) return false;
         if (filtroArea === SEM_AREA ? !!r.area : filtroArea && r.area !== filtroArea) return false;
+        if (!correspondeUnidade(filtroUnidade, r.unidade_id, unidades)) return false;
+        if (projetoId === "sem" && r.projeto) return false;
+        if (filtroLocalidade === "corp" ? !!r.localidade_id : filtroLocalidade && String(r.localidade_id) !== filtroLocalidade) return false;
         if (
           filtroControles &&
           (r.status === "Mitigado" ||
@@ -166,7 +212,7 @@ export default function ListaDeRiscos() {
           return false;
         return true;
       }),
-    [riscos, filtroDono, filtroArea, filtroControles, filtroApetite, filtroLink]
+    [riscos, filtroDono, filtroArea, filtroControles, filtroApetite, filtroLink, filtroUnidade, filtroLocalidade, unidades, projetoId]
   );
 
   useEffect(() => {
@@ -174,12 +220,16 @@ export default function ListaDeRiscos() {
       .then((r) => r.json())
       .then((d) => setProjetos(d.projetos || []))
       .catch(() => setProjetos([]));
+    fetch("/api/localidades")
+      .then((r) => r.json())
+      .then((d) => setLocalidades(d.localidades || []))
+      .catch(() => setLocalidades([]));
   }, []);
 
   useEffect(() => {
     setCarregando(true);
     setErro(null);
-    const url = projetoId ? `/api/riscos?projetoId=${projetoId}` : "/api/riscos";
+    const url = projetoId && projetoId !== "sem" ? `/api/riscos?projetoId=${projetoId}` : "/api/riscos";
     fetch(url)
       .then((r) => r.json())
       .then((d) => {
@@ -188,7 +238,7 @@ export default function ListaDeRiscos() {
       })
       .catch((e) => setErro(e.message || "Erro ao carregar riscos."))
       .finally(() => setCarregando(false));
-  }, [projetoId]);
+  }, [projetoId, recarga]);
 
   return (
     <>
@@ -215,6 +265,17 @@ export default function ListaDeRiscos() {
           </div>
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem", marginTop: "1.5rem" }}>
+          <FiltroUnidade id="filtroUnidadeLista" valor={filtroUnidade} onChange={setFiltroUnidade} unidades={unidades} style={{ minWidth: "14rem", flex: "1 1 14rem", maxWidth: "20rem" }} />
+          <div className="form-field" style={{ minWidth: "14rem", flex: "1 1 14rem", maxWidth: "20rem" }}>
+            <label htmlFor="filtroLocalidadeLista">Localidade</label>
+            <select id="filtroLocalidadeLista" value={filtroLocalidade} onChange={(e) => setFiltroLocalidade(e.target.value)}>
+              <option value="">Todas</option>
+              <option value="corp">Corporativo (sem localidade)</option>
+              {localidades.map((l) => (
+                <option key={l.id} value={l.id}>{l.nome}</option>
+              ))}
+            </select>
+          </div>
           <div className="form-field" style={{ minWidth: "14rem", flex: "1 1 14rem", maxWidth: "20rem" }}>
             <label htmlFor="filtroProjetoLista">Projeto</label>
             <select
@@ -223,6 +284,7 @@ export default function ListaDeRiscos() {
               onChange={(e) => setProjetoId(e.target.value)}
             >
               <option value="">Todos os Projetos</option>
+              <option value="sem">Sem projeto</option>
               {projetos.map((p) => (
                 <option key={p.id} value={p.id}>{p.nome}</option>
               ))}
@@ -320,6 +382,33 @@ export default function ListaDeRiscos() {
             </div>
           )}
 
+          {podeLote && selecionados.length > 0 && (
+            <div className="dash-panel" style={{ marginTop: "2rem", borderLeft: "4px solid var(--accent)" }}>
+              <div className="dash-panel-header">
+                Definir onde estão {selecionados.length} risco{selecionados.length > 1 ? "s" : ""} selecionado{selecionados.length > 1 ? "s" : ""}
+              </div>
+              <div className="dash-panel-body">
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(16rem, 1fr))", gap: "0 1rem" }}>
+                  <SeletorUnidade id="loteUnidade" valor={loteUnidade} onChange={setLoteUnidade} pedirInclusao={false} />
+                  <div className="form-field">
+                    <SeletorLocalidade id="loteLocalidade" valor={loteLocalidade === "manter" ? "" : loteLocalidade} onChange={setLoteLocalidade} pedirInclusao={false} />
+                    <label style={{ display: "inline-flex", gap: "0.4rem", alignItems: "center", fontSize: "0.85rem" }}>
+                      <input type="checkbox" checked={loteLocalidade === "manter"} onChange={(e) => setLoteLocalidade(e.target.checked ? "manter" : "")} />
+                      manter a localidade de cada risco
+                    </label>
+                  </div>
+                </div>
+                {loteMsg && <p className="field-helper" style={{ color: loteMsg.ok ? "var(--success)" : "var(--danger)" }}>{loteMsg.texto}</p>}
+                <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+                  <button type="button" className="btn-primary" disabled={!loteUnidade || loteSalvando} onClick={aplicarLote}>
+                    {loteSalvando ? "Salvando..." : `Aplicar a ${selecionados.length} risco${selecionados.length > 1 ? "s" : ""}`}
+                  </button>
+                  <button type="button" className="status-tag" onClick={() => setSelecionados([])}>Limpar seleção</button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {!carregando && !erro && riscos.length > 0 && (
             <div className="dash-panel" style={{ marginTop: "2rem" }}>
               <div className="dash-panel-header">
@@ -332,7 +421,18 @@ export default function ListaDeRiscos() {
                   <table className="dash-table">
                     <thead>
                       <tr>
+                        {podeLote && (
+                          <th>
+                            <input
+                              type="checkbox"
+                              aria-label="Selecionar todos os riscos da lista"
+                              checked={visiveis.length > 0 && visiveis.every((r) => selecionados.includes(r.id))}
+                              onChange={(e) => setSelecionados(e.target.checked ? visiveis.map((r) => r.id) : [])}
+                            />
+                          </th>
+                        )}
                         <th>ID</th>
+                        <th>Unidade · localidade</th>
                         <th>Projeto</th>
                         <th>Categoria</th>
                         <th>Risco</th>
@@ -350,6 +450,16 @@ export default function ListaDeRiscos() {
                           key={r.id}
                           style={r.apetite === "acima_tolerancia" ? { boxShadow: "inset 4px 0 0 var(--danger)" } : undefined}
                         >
+                          {podeLote && (
+                            <td>
+                              <input
+                                type="checkbox"
+                                aria-label={`Selecionar o risco #${r.id}`}
+                                checked={selecionados.includes(r.id)}
+                                onChange={(e) => setSelecionados((s) => (e.target.checked ? [...s, r.id] : s.filter((x) => x !== r.id)))}
+                              />
+                            </td>
+                          )}
                           <td>
                             <Link
                               href={`/seguranca/gestao-de-riscos/riscos/${r.id}`}
@@ -358,7 +468,11 @@ export default function ListaDeRiscos() {
                               #{r.id}
                             </Link>
                           </td>
-                          <td>{r.projeto}</td>
+                          <td>
+                            {r.unidade ? (r.unidade_sigla || r.unidade) : <span style={{ color: "var(--danger)", fontWeight: 600 }}>sem unidade</span>}
+                            <div className="text-muted" style={{ fontSize: "0.75rem" }}>{r.localidade || "Corporativo"}</div>
+                          </td>
+                          <td>{r.projeto || <span className="text-muted">—</span>}</td>
                           <td>{r.categoria || "—"}</td>
                           <td style={{ whiteSpace: "normal", minWidth: "18rem" }}>{r.titulo || r.gatilho || "—"}</td>
                           <td>

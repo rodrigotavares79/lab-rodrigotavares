@@ -89,7 +89,15 @@ export function podeRegistrarOcorrencia(status: string | null | undefined): stri
 
 export const LIMIAR_DUPLICADO = 0.85;
 
-export type RiscoParaAgrupar = CenarioComparavel & { id: number; projeto_id: number };
+export type RiscoParaAgrupar = CenarioComparavel & { id: number; projeto_id: number | null; unidade_id?: number | null };
+
+// B32: o escopo de comparação é o projeto; risco sem projeto compara com os
+// outros sem projeto da mesma unidade organizacional.
+export function escopoDuplicidade(r: { projeto_id: number | null; unidade_id?: number | null }): string {
+  if (r.projeto_id !== null && r.projeto_id !== undefined) return `p${r.projeto_id}`;
+  if (r.unidade_id !== null && r.unidade_id !== undefined) return `u${r.unidade_id}`;
+  return "sem";
+}
 
 // Agrupa riscos do mesmo projeto com cenário quase igual (nota ≥ limiar),
 // ligando em cadeia (se A~B e B~C, os três ficam no mesmo grupo). Só devolve
@@ -107,7 +115,7 @@ export function agruparDuplicados<T extends RiscoParaAgrupar>(riscos: T[], limia
     for (let j = i + 1; j < riscos.length; j++) {
       const a = riscos[i];
       const b = riscos[j];
-      if (a.projeto_id !== b.projeto_id) continue;
+      if (escopoDuplicidade(a) !== escopoDuplicidade(b)) continue;
       if (notaSemelhanca(a, b) >= limiar && notaSemelhanca(b, a) >= limiar) pai.set(raiz(a.id), raiz(b.id));
     }
   }
