@@ -184,3 +184,8 @@ Aceitar um risco exige uma Carta de Risco (PDF ou DOCX) e a aprovação de algu�
 - APIs: `/api/dashboard`, `/api/relatorio` e `/api/evolucao-riscos` aceitam `?unidade=<id|sem>&localidade=<id|corp>&projetoId=<id>`; `lib/escopoRiscos.ts` (regras) e `lib/escopoServidor.ts` (lista de riscos do recorte). Os indicadores (`lib/indicadoresRiscos.ts`) usam a mesma lista, então números e links para a lista de riscos batem.
 - Dashboard: consolidado por unidade (na unidade logo abaixo da Presidência ou da unidade filtrada; clique abre o recorte) além do consolidado por projeto.
 - Fotos mensais (B22) passam a existir também por unidade (migração 0041, coluna `unidade_id`), gravadas para as unidades com riscos nelas ou abaixo. A série histórica por unidade começa no mês da implantação; com localidade (ou filtros combinados), a tendência mostra só a posição atual.
+
+## Matrizes RBAC e SoD na tela (B37)
+
+- No fim de **Administração → Usuários e perfis** ficam a **Matriz RBAC** (perfis × permissões e alçadas de decisão) e a **Matriz SoD** (funções que a mesma pessoa não acumula, o que o sistema faz, onde é aplicado e onde a tentativa fica registrada), mais os conflitos no nível do perfil com o controle compensatório.
+- As tabelas são geradas de `lib/perfisRiscos.ts` (matriz e alçadas) e `lib/sodRiscos.ts` (regras SoD e conflitos); ao criar uma regra de segregação nova, registre-a em `REGRAS_SOD`. Teste em `tests/sodRiscos.test.mts` garante que só o Administrador acumula permissões em conflito.

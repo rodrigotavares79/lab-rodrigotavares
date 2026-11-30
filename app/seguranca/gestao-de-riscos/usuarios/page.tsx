@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Footer from "@/components/Footer";
 import { usePerfilRiscos, SemPermissao } from "@/components/riscos/PermissoesRiscos";
+import MatrizesAcesso from "@/components/riscos/MatrizesAcesso";
 import { PERFIS_ATRIBUIVEIS, ROTULO_PERFIL_RISCOS, type PerfilRiscos } from "@/lib/perfisRiscos";
 
 // Usuários e perfis do Gestão de Riscos. Administrador e CISO convidam,
@@ -442,6 +443,9 @@ export default function Usuarios() {
               </div>
             </div>
           )}
+
+          {/* B37: matrizes RBAC e SoD, geradas das regras do sistema. */}
+          <MatrizesAcesso />
         </div>
       </section>
       <Footer />
