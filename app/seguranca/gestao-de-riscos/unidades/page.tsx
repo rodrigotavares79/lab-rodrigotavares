@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 import { usePerfilRiscos, SemPermissao } from "@/components/riscos/PermissoesRiscos";
 import PainelSolicitacoes from "@/components/riscos/PainelSolicitacoes";
 import ImportarCadastroCSV from "@/components/riscos/ImportarCadastroCSV";
-import { NIVEIS_UNIDADE, NIVEL_PAI, arvoreOrdenada, caminhoUnidade, podeDesativarUnidade, validarUnidade, type Unidade } from "@/lib/estruturaRegras";
+import { NIVEIS_UNIDADE, arvoreOrdenada, paiObrigatorio, podeSerMae, type NivelUnidade, caminhoUnidade, podeDesativarUnidade, validarUnidade, type Unidade } from "@/lib/estruturaRegras";
 
 // B30 · Administração → Unidades organizacionais: a estrutura Diretoria ->
 // Gerência -> Área a que riscos, ativos críticos e assessments pertencem.
@@ -14,7 +14,7 @@ import { NIVEIS_UNIDADE, NIVEL_PAI, arvoreOrdenada, caminhoUnidade, podeDesativa
 type Linha = Unidade & { responsavel_nome: string | null; responsavel_email: string | null; riscos: number; ativos_criticos: number; assessments: number };
 type Form = { id?: number; nome: string; sigla: string; nivel: string; paiId: string; responsavelNome: string; responsavelEmail: string };
 
-const VAZIO: Form = { nome: "", sigla: "", nivel: "Diretoria", paiId: "", responsavelNome: "", responsavelEmail: "" };
+const VAZIO: Form = { nome: "", sigla: "", nivel: "Gerência", paiId: "", responsavelNome: "", responsavelEmail: "" };
 const COR_NIVEL: Record<string, string> = { Diretoria: "var(--accent)", Gerência: "var(--text)", Área: "var(--text-muted)" };
 
 export default function Unidades() {
@@ -69,8 +69,8 @@ export default function Unidades() {
   const todas = unidades ?? [];
   const arvore = arvoreOrdenada(todas).filter((u) => mostrarInativas || u.ativo);
   const erroForm = form ? validarUnidade({ id: form.id, nome: form.nome, nivel: form.nivel, paiId: form.paiId || null }, todas) : null;
-  const paisPossiveis = form ? todas.filter((u) => u.ativo && u.nivel === NIVEL_PAI[form.nivel as keyof typeof NIVEL_PAI] && u.id !== form.id) : [];
-  const contagem = Object.fromEntries(NIVEIS_UNIDADE.map((n) => [n, todas.filter((u) => u.ativo && u.nivel === n).length]));
+  const paisPossiveis = form ? arvoreOrdenada(todas).filter((u) => u.ativo && podeSerMae(u.nivel, form.nivel as NivelUnidade) && u.id !== form.id) : [];
+  const contagem = NIVEIS_UNIDADE.map((n) => [n, todas.filter((u) => u.ativo && u.nivel === n).length] as const).filter(([, q]) => q > 0);
 
   return (
     <>
@@ -81,9 +81,9 @@ export default function Unidades() {
             <div>
               <h1>Unidades organizacionais</h1>
               <p className="lede">
-                Quem responde pelo risco: Diretoria, Gerência ou Área. Riscos, ativos críticos e assessments ficam em
+                Quem responde pelo risco, da Presidência às gerências e áreas. Riscos, ativos críticos e assessments ficam em
                 qualquer nível, e os relatórios de uma unidade somam as que estão abaixo dela.
-                {unidades && ` Hoje: ${contagem.Diretoria} diretoria(s), ${contagem["Gerência"]} gerência(s) e ${contagem["Área"]} área(s) ativas.`}
+                {unidades && contagem.length > 0 && ` Hoje, ativas: ${contagem.map(([n, q]) => `${q} ${n}`).join(" · ")}.`}
               </p>
             </div>
             {!form && <button className="btn-primary" onClick={() => { setForm({ ...VAZIO }); setMsg(null); }}>+ Nova unidade</button>}
@@ -108,11 +108,11 @@ export default function Unidades() {
                     </select>
                     {form.id && <span className="field-helper">O nível não muda; para isso, cadastre outra unidade.</span>}
                   </div>
-                  {form.nivel !== "Diretoria" && (
+                  {form.nivel !== "Presidência" && (
                     <div className="form-field">
                       <label htmlFor="unPai">Pertence a</label>
                       <select id="unPai" value={form.paiId} onChange={(e) => setForm({ ...form, paiId: e.target.value })}>
-                        <option value="">Selecione a {NIVEL_PAI[form.nivel as keyof typeof NIVEL_PAI]}</option>
+                        <option value="">{paiObrigatorio(form.nivel as NivelUnidade) ? "Selecione" : "Nenhuma (topo da estrutura)"}</option>
                         {paisPossiveis.map((u) => <option key={u.id} value={u.id}>{caminhoUnidade(u.id, todas)}</option>)}
                       </select>
                     </div>

@@ -6,7 +6,7 @@ import { criarUnidade } from "@/lib/estruturaServidor";
 
 export const dynamic = "force-dynamic";
 
-// B30 · GET: unidades organizacionais (Diretoria -> Gerência -> Área), com o
+// B30 · GET: unidades organizacionais (B33: níveis do organograma, ver lib/estruturaRegras.ts), com o
 // uso de cada uma. ?ativas=1 só as ativas (listas de cadastro).
 export async function GET(request: NextRequest) {
   const guarda = await exigirPermissao("ler");

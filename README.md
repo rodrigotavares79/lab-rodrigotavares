@@ -175,8 +175,9 @@ registrados a partir das respostas.
 
 ## Gestão de Riscos — Unidades organizacionais e localidades (B30)
 
-Todo risco pertence a uma unidade organizacional (Diretoria → Gerência →
-Área: quem responde) e pode ter uma localidade (onde acontece) e um projeto
+Todo risco pertence a uma unidade organizacional (níveis do organograma, B33:
+Presidência, Hiperintendência, Superintendência, Diretoria, Gerência Geral,
+Gerência Executiva, Gerência e Área — quem responde) e pode ter uma localidade (onde acontece) e um projeto
 (contexto, agora opcional). Vale também para ativos críticos e assessments.
 
 - Schema: `db/migrations/0038_unidades_localidades.sql` (rode no Neon antes
@@ -209,6 +210,14 @@ coluna "Unidade organizacional" na importação por CSV e item de menu "Riscos s
 Regras em `lib/estruturaRegras.ts` (`validarEstrutura`, `ativoCompativel`,
 `correspondeUnidade`, `acharUnidadePorTexto`) e `lib/estruturaServidor.ts` (`conferirEstrutura`).
 
+
+## Gestão de Riscos — Níveis do organograma (B33)
+
+As unidades seguem os níveis do organograma da FIEMG: Presidência, Hiperintendência,
+Superintendência, Diretoria, Gerência Geral, Gerência Executiva, Gerência e Área.
+A unidade-mãe pode ser de qualquer nível acima (grau menor em `GRAU_NIVEL`); a Presidência
+fica no topo e, sem mãe, só ficam Presidência e unidades de grau 2. Migração
+`db/migrations/0039_niveis_organograma.sql`.
 ## Gestão de Riscos — Cadastros da Administração (B29)
 
 Projetos, solicitações de inclusão de projeto, parâmetros da política e

@@ -143,7 +143,7 @@ Aceitar um risco exige uma Carta de Risco (PDF ou DOCX) e a aprovação de algu�
 
 ## Unidades organizacionais e localidades (B30)
 
-- **Unidades organizacionais** (Administração → Unidades organizacionais): hierarquia Diretoria → Gerência → Área. Cadastrar, editar (nome, sigla, responsável, unidade-mãe do nível certo), desativar e reativar exige `gerirUsuarios`. Unidade não se exclui e só se desativa sem unidades ativas abaixo; o nível não muda depois de cadastrado.
+- **Unidades organizacionais** (Administração → Unidades organizacionais): hierarquia nos níveis do organograma (B33: Presidência, Hiperintendência, Superintendência, Diretoria, Gerência Geral, Gerência Executiva, Gerência e Área; a unidade-mãe pode ser de qualquer nível acima). Cadastrar, editar (nome, sigla, responsável, unidade-mãe), desativar e reativar exige `gerirUsuarios`. Unidade não se exclui e só se desativa sem unidades ativas abaixo; o nível não muda depois de cadastrado.
 - **Localidades** (Administração → Localidades): sede, escola, clube, unidade de negócio, data center ou outro, com cidade e UF. Mesmas regras de `gerirUsuarios` e de desativação.
 - **Pedidos de inclusão**: o mesmo fluxo dos projetos (B29) vale para unidade e localidade. Quem tem `editarRiscos` pede pelo link embaixo do campo; Administrador ou CISO aprova (podendo ajustar nome, nível, unidade-mãe, tipo, cidade e UF, ou apontar um registro existente) ou recusa com motivo. Quem pediu não decide o próprio pedido.
 - Consulta das listas: qualquer perfil com `ler`.

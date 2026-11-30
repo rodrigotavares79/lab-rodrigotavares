@@ -124,7 +124,7 @@ export default function ImportarCadastroCSV({ cadastro, onImportado }: { cadastr
         <p className="text-muted" style={{ fontSize: "0.88rem", maxWidth: "44rem", marginTop: 0 }}>
           Baixe o modelo, preencha no Excel ou no Google Sheets e envie o arquivo (.csv). Colunas: <strong>{cfg.colunas}</strong>.
           {cadastro === "unidade" && (
-            <> Em “Pertence a”, informe a unidade-mãe pelo nome, pela sigla ou pelo caminho (ex.: “DTI &gt; GINF”); ela pode estar no próprio arquivo. Diretorias ficam com “Pertence a” vazio.</>
+            <> Em “Pertence a”, informe a unidade-mãe pelo nome, pela sigla ou pelo caminho (ex.: “Jurídica &gt; Gerência Executiva Empresarial”); ela pode estar no próprio arquivo e precisa ser de nível acima. Níveis: Presidência, Hiperintendência, Superintendência, Diretoria, Gerência Geral, Gerência Executiva, Gerência e Área. A Presidência fica com “Pertence a” vazio.</>
           )}{" "}
           Você verá a prévia antes de gravar; linhas que já existem ou com erro não são cadastradas.
         </p>

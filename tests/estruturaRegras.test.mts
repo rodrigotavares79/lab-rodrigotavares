@@ -22,12 +22,16 @@ const U: Unidade[] = [
   { id: 6, nome: "Diretoria Financeira", nivel: "Diretoria", pai_id: null, ativo: true },
 ];
 
-test("hierarquia: Gerência sob Diretoria, Área sob Gerência, Diretoria no topo", () => {
+test("B33: mãe de qualquer nível acima; Presidência no topo; grau 2 pode ficar no topo", () => {
   assert.equal(validarUnidade({ nome: "Sistemas Acadêmicos", nivel: "Área", paiId: 5 }, U), null);
-  assert.match(validarUnidade({ nome: "Sistemas Acadêmicos", nivel: "Área", paiId: 1 }, U) ?? "", /abaixo de uma Gerência/);
-  assert.match(validarUnidade({ nome: "Contabilidade", nivel: "Gerência", paiId: null }, U) ?? "", /Escolha a Diretoria/);
-  assert.match(validarUnidade({ nome: "Diretoria Jurídica", nivel: "Diretoria", paiId: 1 }, U) ?? "", /topo/);
+  assert.equal(validarUnidade({ nome: "Sistemas Acadêmicos", nivel: "Área", paiId: 1 }, U), null);
+  assert.match(validarUnidade({ nome: "Contabilidade", nivel: "Gerência", paiId: null }, U) ?? "", /pertence/);
+  assert.match(validarUnidade({ nome: "Diretoria Jurídica", nivel: "Diretoria", paiId: 1 }, U) ?? "", /abaixo de: Presidência/);
   assert.equal(validarUnidade({ nome: "Diretoria Jurídica", nivel: "Diretoria", paiId: "" }, U), null);
+  assert.match(validarUnidade({ nome: "Gerência Geral X", nivel: "Gerência Geral", paiId: 2 }, U) ?? "", /abaixo de/);
+  const comPres = [...U, { id: 9, nome: "Presidência", nivel: "Presidência" as const, pai_id: null, ativo: true }];
+  assert.equal(validarUnidade({ nome: "Hiperintendência Y", nivel: "Hiperintendência", paiId: 9 }, comPres), null);
+  assert.match(validarUnidade({ nome: "Presidência 2", nivel: "Presidência", paiId: 9 }, comPres) ?? "", /topo/);
   assert.match(validarUnidade({ nome: "X", nivel: "Setor", paiId: null }, U) ?? "", /2 caracteres|nível/);
 });
 
@@ -58,7 +62,7 @@ test("localidade e solicitações de inclusão", () => {
   assert.match(validarLocalidade({ nome: "Sede", tipo: "Sede", uf: "XX" }) ?? "", /UF/);
   const base = { nome: "Gerência de Contabilidade", justificativa: "Riscos fiscais sem dono hoje" };
   assert.equal(validarSolicitacaoCadastro({ ...base, cadastro: "unidade", nivel: "Gerência", paiId: 6 }, U), null);
-  assert.match(validarSolicitacaoCadastro({ ...base, cadastro: "unidade", nivel: "Área", paiId: 6 }, U) ?? "", /Gerência a que/);
+  assert.match(validarSolicitacaoCadastro({ ...base, cadastro: "unidade", nivel: "Área", paiId: null }, U) ?? "", /pertence/);
   assert.equal(validarSolicitacaoCadastro({ ...base, cadastro: "localidade", tipoLocalidade: "Clube", uf: "MG" }, U), null);
   assert.equal(validarSolicitacaoCadastro({ ...base, cadastro: "projeto" }, U), null);
   assert.match(validarSolicitacaoCadastro({ ...base, cadastro: "pessoa" }, U) ?? "", /inválido/);

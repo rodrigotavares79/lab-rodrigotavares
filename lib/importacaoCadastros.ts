@@ -9,9 +9,13 @@
 
 export type CadastroImportavel = "unidade" | "localidade" | "projeto";
 
-const NIVEIS = ["Diretoria", "Gerência", "Área"] as const;
+// B33: mesmos níveis e graus de lib/estruturaRegras.ts (mãe com grau menor).
+const NIVEIS = ["Presidência", "Hiperintendência", "Superintendência", "Diretoria", "Gerência Geral", "Gerência Executiva", "Gerência", "Área"] as const;
 type Nivel = (typeof NIVEIS)[number];
-const NIVEL_PAI: Record<Nivel, Nivel | null> = { Diretoria: null, Gerência: "Diretoria", Área: "Gerência" };
+const GRAU: Record<Nivel, number> = {
+  Presidência: 1, Hiperintendência: 2, Superintendência: 2, Diretoria: 2,
+  "Gerência Geral": 3, "Gerência Executiva": 3, Gerência: 4, Área: 5,
+};
 const TIPOS = ["Sede", "Escola", "Clube", "Unidade de negócio", "Data center", "Outro"];
 const UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
 export const LIMITE_LINHAS = 500;
@@ -132,19 +136,26 @@ export function planejarUnidades(linhas: Record<string, string>[], existentes: U
   // Valida nível e nome; processa por nível para a mãe vir antes da filha.
   const ordem = linhas
     .map((l, i) => ({ l, i, nivel: NIVEIS.find((n) => sem(n) === sem(l.nivel)) }))
-    .sort((a, b) => (a.nivel ? NIVEIS.indexOf(a.nivel) : 9) - (b.nivel ? NIVEIS.indexOf(b.nivel) : 9) || a.i - b.i);
+    .sort((a, b) => (a.nivel ? GRAU[a.nivel] : 9) - (b.nivel ? GRAU[b.nivel] : 9) || a.i - b.i);
 
-  const achar = (texto: string, nivel: Nivel): { ref?: Ref; erro?: string } => {
+  const achar = (texto: string, filha: Nivel): { ref?: Ref; erro?: string } => {
     const partes = texto.split(/\s*(?:>|›|\/)\s*/).filter(Boolean);
     const alvo = partes[partes.length - 1];
-    let cands = pool.filter((c) => c.nivel === nivel && (sem(c.nome) === sem(alvo) || (c.sigla && sem(c.sigla) === sem(alvo))));
+    let cands = pool.filter((c) => GRAU[c.nivel] < GRAU[filha] && (sem(c.nome) === sem(alvo) || (c.sigla && sem(c.sigla) === sem(alvo))));
     if (partes.length > 1 && cands.length > 1) {
       const avo = partes[partes.length - 2];
       cands = cands.filter((c) => pool.some((p) => mesmaRef(p.ref, c.pai) && (sem(p.nome) === sem(avo) || (p.sigla && sem(p.sigla) === sem(avo)))));
     }
-    if (cands.length === 0) return { erro: `${nivel} "${texto}" não encontrada (nem no sistema, nem no arquivo).` };
-    if (cands.length > 1) return { erro: `Há mais de uma ${nivel} "${alvo}": use a sigla ou o caminho (ex.: "Diretoria X > ${alvo}").` };
-    if (!cands[0].ativo) return { erro: `${nivel} "${cands[0].nome}" está inativa.` };
+    if (cands.length === 0) {
+      const mesmoNome = pool.find((c) => sem(c.nome) === sem(alvo) || (c.sigla && sem(c.sigla) === sem(alvo)));
+      return {
+        erro: mesmoNome
+          ? `"${mesmoNome.nome}" é ${mesmoNome.nivel} e não pode ficar acima de uma ${filha}.`
+          : `Unidade-mãe "${texto}" não encontrada (nem no sistema, nem no arquivo).`,
+      };
+    }
+    if (cands.length > 1) return { erro: `Há mais de uma unidade "${alvo}": use a sigla ou o caminho (ex.: "Unidade X > ${alvo}").` };
+    if (!cands[0].ativo) return { erro: `A unidade "${cands[0].nome}" está inativa.` };
     return { ref: cands[0].ref };
   };
 
@@ -152,24 +163,25 @@ export function planejarUnidades(linhas: Record<string, string>[], existentes: U
     const item = itens[i];
     const erroNome = nomeValido(item.nome, 2);
     if (erroNome) Object.assign(item, { situacao: "erro", motivo: erroNome });
-    else if (!nivel) Object.assign(item, { situacao: "erro", motivo: `Nível "${l.nivel ?? ""}" inválido. Use Diretoria, Gerência ou Área.` });
+    else if (!nivel) Object.assign(item, { situacao: "erro", motivo: `Nível "${l.nivel ?? ""}" inválido. Use: ${NIVEIS.join(", ")}.` });
     if (item.situacao === "erro") continue;
 
-    const esperado = NIVEL_PAI[nivel!];
+    // Presidência no topo; grau 2 (Hiper/Superintendência, Diretoria) pode
+    // ficar no topo ou sob a Presidência; os demais precisam de mãe.
     let pai: Ref = null;
-    if (esperado) {
-      if (!l.pai) {
-        Object.assign(item, { situacao: "erro", motivo: `Informe em "Pertence a" a ${esperado} desta ${nivel}.` });
-        continue;
-      }
-      const r = achar(l.pai, esperado);
+    if (nivel === "Presidência" && l.pai) {
+      Object.assign(item, { situacao: "erro", motivo: 'A Presidência fica no topo: deixe "Pertence a" vazio.' });
+      continue;
+    }
+    if (l.pai) {
+      const r = achar(l.pai, nivel!);
       if (r.erro) {
         Object.assign(item, { situacao: "erro", motivo: r.erro });
         continue;
       }
       pai = r.ref!;
-    } else if (l.pai) {
-      Object.assign(item, { situacao: "erro", motivo: "Diretoria fica no topo: deixe \"Pertence a\" vazio." });
+    } else if (GRAU[nivel!] >= 3) {
+      Object.assign(item, { situacao: "erro", motivo: `Informe em "Pertence a" a unidade acima desta ${nivel}.` });
       continue;
     }
     const igual = pool.find((c) => mesmaRef(c.pai, pai) && sem(c.nome) === sem(item.nome));
@@ -206,5 +218,5 @@ export function planejarUnidades(linhas: Record<string, string>[], existentes: U
 /** Ordem de gravação das unidades: mães antes das filhas. */
 export function ordemDeGravacao(plano: Plano): number[] {
   const idx = plano.itens.map((_, i) => i).filter((i) => plano.itens[i].situacao === "criar");
-  return idx.sort((a, b) => NIVEIS.indexOf(plano.itens[a].dados.nivel) - NIVEIS.indexOf(plano.itens[b].dados.nivel) || a - b);
+  return idx.sort((a, b) => GRAU[plano.itens[a].dados.nivel as Nivel] - GRAU[plano.itens[b].dados.nivel as Nivel] || a - b);
 }

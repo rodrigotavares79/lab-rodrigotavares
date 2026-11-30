@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { usePerfilRiscos } from "@/components/riscos/PermissoesRiscos";
 import {
   NIVEIS_UNIDADE,
-  NIVEL_PAI,
+  arvoreOrdenada,
+  podeSerMae,
+  type NivelUnidade,
   ROTULO_CADASTRO,
   TIPOS_LOCALIDADE,
   UFS,
@@ -75,7 +77,7 @@ export default function SolicitarCadastro({ cadastro }: { cadastro: CadastroSoli
     }
   }
 
-  const pais = unidades.filter((u) => u.nivel === NIVEL_PAI[f.nivel as keyof typeof NIVEL_PAI]);
+  const pais = arvoreOrdenada(unidades).filter((u) => u.ativo && podeSerMae(u.nivel, f.nivel as NivelUnidade));
 
   return (
     <div style={{ fontSize: "0.85rem", marginTop: "0.35rem" }}>
@@ -105,7 +107,7 @@ export default function SolicitarCadastro({ cadastro }: { cadastro: CadastroSoli
                   {NIVEIS_UNIDADE.map((n) => <option key={n}>{n}</option>)}
                 </select>
               </div>
-              {f.nivel !== "Diretoria" && (
+              {f.nivel !== "Presidência" && (
                 <div className="form-field" style={{ marginBottom: "0.5rem" }}>
                   <label htmlFor="sol-pai">Pertence a</label>
                   <select id="sol-pai" value={f.paiId} onChange={(e) => setF({ ...f, paiId: e.target.value })}>

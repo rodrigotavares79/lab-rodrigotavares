@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePerfilRiscos } from "@/components/riscos/PermissoesRiscos";
-import { NIVEIS_UNIDADE, NIVEL_PAI, TIPOS_LOCALIDADE, UFS, caminhoUnidade, type CadastroSolicitavel, type Unidade } from "@/lib/estruturaRegras";
+import { NIVEIS_UNIDADE, TIPOS_LOCALIDADE, arvoreOrdenada, podeSerMae, type NivelUnidade, UFS, caminhoUnidade, type CadastroSolicitavel, type Unidade } from "@/lib/estruturaRegras";
 
 // B29/B30 · Pedidos de inclusão pendentes e decididos de um cadastro
 // (projeto, unidade ou localidade), nas telas de Administração. Aprovar cria
@@ -84,7 +84,7 @@ export default function PainelSolicitacoes({ cadastro, unidades = [], onDecidido
   const pendentes = lista.filter((s) => s.situacao === "Pendente");
   const decididas = lista.filter((s) => s.situacao !== "Pendente").slice(0, 10);
   const nomeRegistro = (s: Solicitacao) => s.projeto_nome || s.unidade_nome || s.localidade_nome;
-  const paisPossiveis = (nivel: string) => unidades.filter((u) => u.ativo && u.nivel === NIVEL_PAI[nivel as keyof typeof NIVEL_PAI]);
+  const paisPossiveis = (nivel: string) => arvoreOrdenada(unidades).filter((u) => u.ativo && podeSerMae(u.nivel, nivel as NivelUnidade));
 
   return (
     <>
@@ -134,7 +134,7 @@ export default function PainelSolicitacoes({ cadastro, unidades = [], onDecidido
                                     {NIVEIS_UNIDADE.map((n) => <option key={n}>{n}</option>)}
                                   </select>
                                 </div>
-                                {r.nivel !== "Diretoria" && (
+                                {r.nivel !== "Presidência" && (
                                   <div className="form-field">
                                     <label htmlFor={`sp-${s.id}`}>Pertence a</label>
                                     <select id={`sp-${s.id}`} value={r.paiId} onChange={(e) => setRascunho({ ...r, paiId: e.target.value })}>
