@@ -106,6 +106,16 @@ perfil ou unidade do condomínio no Clerk). Banco:
 `db/migrations/0044_condominio_avisos.sql`. Regras em
 `lib/condominioAvisos.ts` (testes em `tests/condominioAvisos.test.mts`).
 
+### Resumo do mês (dez/2026)
+
+Substitui os Relatórios (o endereço antigo redireciona). Só para a
+administração: `/condominio/resumo`, com navegação por mês. Mostra os
+chamados abertos, concluídos (com % no prazo e tempo médio) e cancelados no
+mês, a situação atual, os chamados por categoria e por local, e as reservas
+com a cobrança por unidade para o boleto. "Baixar Excel" gera a planilha
+com 6 abas no navegador (`lib/planilhaXlsx.ts`). API:
+`GET /api/condominio-resumo?mes=AAAA-MM`. Sem mudança no banco.
+
 ### Anexos de chamados (armazenamento privado)
 
 Fotos e PDFs dos chamados ficam num Blob store **privado** da Vercel, separado
