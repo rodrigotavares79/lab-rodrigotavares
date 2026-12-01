@@ -205,3 +205,41 @@ export async function enviarConfirmacaoReserva(
   );
   return enviarEmail([email], `Reserva confirmada: ${r.area} em ${r.data}`, html);
 }
+
+// Envia o mesmo e-mail para várias pessoas, uma mensagem para cada (ninguém
+// vê o endereço dos outros), pela API de lote do Resend (até 100 por
+// chamada). Devolve quantas mensagens o Resend aceitou.
+export async function enviarEmailsIndividuais(para: string[], assunto: string, html: string): Promise<number> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const destinatarios = Array.from(new Set(para.filter((e) => !!e && !ehEnderecoDeTeste(e))));
+  if (!apiKey || destinatarios.length === 0) return 0;
+  let aceitos = 0;
+  for (let i = 0; i < destinatarios.length; i += 100) {
+    const lote = destinatarios.slice(i, i + 100).map((to) => ({
+      from: "Gestão de Condomínio <condominio@rodrigotavares.com.br>",
+      to: [to],
+      subject: assunto,
+      html,
+    }));
+    const resp = await fetch("https://api.resend.com/emails/batch", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(lote),
+    });
+    if (resp.ok) aceitos += lote.length;
+    else console.error("Resend recusou o lote de e-mails:", resp.status, await resp.text().catch(() => ""));
+  }
+  return aceitos;
+}
+
+// Aviso do quadro enviado por e-mail aos moradores.
+export function htmlDoAviso(a: { titulo: string; corpo: string; categoria: string; assinatura: string }): string {
+  return layoutEmail(
+    a.titulo,
+    `
+      <p style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#6b6b66;margin:0 0 10px;">${escaparHtml(a.categoria)} · ${escaparHtml(a.assinatura)}</p>
+      <div style="font-size:14px;line-height:1.6;color:#1a1a18;white-space:pre-line;margin:0 0 16px;">${escaparHtml(a.corpo)}</div>
+      <p style="font-size:14px;line-height:1.6;margin:0;"><a href="${URL_LAB}/condominio/avisos" style="color:#2b3a4a;">Ver no quadro de avisos</a></p>
+    `
+  );
+}

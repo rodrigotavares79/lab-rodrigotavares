@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getUsuarioCondominio, podeVisualizarAdmin } from "@/lib/condominioAuth";
+import { getUsuarioCondominio, podeGerirChamados, podeVisualizarAdmin } from "@/lib/condominioAuth";
 import { conectar, getCondominioAtual } from "@/lib/condominioDados";
 import { estaAtrasado, estaEncerrado, tempoDesde } from "@/lib/condominioRegras";
 import QuadroMensagens, { type Comunicado } from "@/components/condominio/QuadroMensagens";
@@ -42,7 +42,9 @@ export default async function Condominio() {
              (l.comunicado_id IS NOT NULL) AS lido
       FROM comunicados c
       LEFT JOIN comunicados_leituras l ON l.comunicado_id = c.id AND l.usuario_email = ${usuario.email}
-      WHERE c.condominio_id = ${condominio.id} OR c.condominio_id IS NULL
+      WHERE (c.condominio_id = ${condominio.id} OR c.condominio_id IS NULL)
+        AND c.arquivado_em IS NULL
+        AND (c.exibir_ate IS NULL OR c.exibir_ate >= (now() AT TIME ZONE 'America/Sao_Paulo')::date)
       ORDER BY c.fixado DESC, c.criado_em DESC
       LIMIT 30
     ` as unknown as Promise<Comunicado[]>).catch((err) => {
@@ -100,7 +102,7 @@ export default async function Condominio() {
       )}
 
       <div className={s.grade}>
-        <QuadroMensagens comunicados={comunicados} />
+        <QuadroMensagens comunicados={comunicados} podePublicar={podeGerirChamados(usuario.perfil)} />
 
         <section className={`${s.cartao} ${s.lateral}`}>
           <div className={s.lateralTopo}>
