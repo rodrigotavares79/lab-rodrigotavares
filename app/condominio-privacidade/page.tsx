@@ -120,8 +120,8 @@ export default function PoliticaDePrivacidade() {
             <Secao titulo="Por quanto tempo guardamos">
               <ul style={lista}>
                 <li>O cadastro fica ativo enquanto você estiver vinculado ao condomínio. Ao sair, o síndico remove o vínculo e você perde o acesso na hora.</li>
-                <li>Chamados, reservas, avisos e documentos formam o histórico administrativo do condomínio (por exemplo, para comprovar um reparo ou uma cobrança) e são mantidos enquanto o condomínio usar o sistema, com o nome de quem registrou.</li>
-                <li>Se o condomínio deixar de usar a plataforma, os dados são exportados para ele e/ou excluídos, conforme pedido do condomínio.</li>
+                <li>Chamados, reservas, avisos e documentos formam o histórico administrativo do condomínio (por exemplo, para comprovar um reparo ou uma cobrança) e são mantidos enquanto o condomínio usar o sistema, com o nome de quem registrou. Não existe exclusão automática.</li>
+                <li>Se o condomínio deixar de usar a plataforma, os dados são exportados para ele e excluídos conforme o pedido dele.</li>
               </ul>
             </Secao>
 
