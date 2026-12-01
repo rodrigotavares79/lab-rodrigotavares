@@ -78,6 +78,20 @@ export async function migrarAnexoPublico(chamadoId: number | string, urlPublica:
   return novo.url;
 }
 
+// Documentos do condomínio (regimento, contratos...): mesmo store privado,
+// numa pasta por condomínio.
+export async function enviarDocumentoPrivado(condominioId: number, arquivo: Blob, nomeOriginal: string, tipo: string) {
+  const credenciais = credenciaisPrivadas();
+  if (!credenciais) throw new Error("ARMAZENAMENTO_PRIVADO_NAO_CONFIGURADO");
+  const caminho = `documentos/${condominioId}/${Date.now()}-${nomeSeguro(nomeOriginal)}`;
+  return put(caminho, arquivo, {
+    access: "private",
+    addRandomSuffix: true,
+    contentType: tipo,
+    ...credenciais,
+  });
+}
+
 export async function lerAnexoPrivado(url: string) {
   const credenciais = credenciaisPrivadas();
   if (!credenciais) throw new Error("ARMAZENAMENTO_PRIVADO_NAO_CONFIGURADO");

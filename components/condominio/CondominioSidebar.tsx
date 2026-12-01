@@ -49,7 +49,7 @@ function iniciais(nome: string) {
   return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
 }
 
-// Menu enxuto: o morador vê só Início, Chamados, Reservas e Avisos (abrir chamado é o botão
+// Menu enxuto: o morador vê só Início, Chamados, Reservas, Avisos e Documentos (abrir chamado é o botão
 // em destaque nessas duas telas). A administração ganha um grupo próprio.
 export default function CondominioSidebar({
   nomeCondominio = NOME_CONDOMINIO, nome, unidade, gerente, chamadosAbertos, naoLidas,
@@ -74,6 +74,7 @@ export default function CondominioSidebar({
     },
     { rotulo: "Reservas", href: "/condominio/reservas" },
     { rotulo: "Avisos", href: "/condominio/avisos" },
+    { rotulo: "Documentos", href: "/condominio/documentos" },
   ];
   const admin: Item[] = [
     { rotulo: "Resumo do mês", href: "/condominio/resumo" },
