@@ -48,7 +48,9 @@ export default async function CondominioLayout({ children }: { children: React.R
           `,
       sql`
         SELECT count(*)::int AS n FROM comunicados c
-        WHERE NOT EXISTS (
+        WHERE c.arquivado_em IS NULL
+          AND (c.exibir_ate IS NULL OR c.exibir_ate >= (now() AT TIME ZONE 'America/Sao_Paulo')::date)
+          AND NOT EXISTS (
           SELECT 1 FROM comunicados_leituras l
           WHERE l.comunicado_id = c.id AND l.usuario_email = ${usuario.email}
         )

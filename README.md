@@ -96,6 +96,16 @@ Banco: `db/migrations/0043_condominio_reservas.sql` (cria o Salão de festas
 com as regras padrão). Demonstração opcional:
 `db/seeds/condominio_reservas_demo.sql` (apaga e recria só as reservas).
 
+### Avisos (dez/2026)
+
+Tela `/condominio/avisos`: todos leem; síndico e conselheiro publicam, editam,
+fixam (um por vez), arquivam e reativam. "Exibir até" tira avisos
+temporários do Início sozinho. Opcionalmente, o aviso vai por e-mail a cada
+morador (mensagens individuais pela API de lote do Resend; só usuários com
+perfil ou unidade do condomínio no Clerk). Banco:
+`db/migrations/0044_condominio_avisos.sql`. Regras em
+`lib/condominioAvisos.ts` (testes em `tests/condominioAvisos.test.mts`).
+
 ### Anexos de chamados (armazenamento privado)
 
 Fotos e PDFs dos chamados ficam num Blob store **privado** da Vercel, separado

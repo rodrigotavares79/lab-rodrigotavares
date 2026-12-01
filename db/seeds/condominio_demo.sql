@@ -2,7 +2,7 @@
 -- simplificada, dez/2026). TODOS os dados são fictícios.
 --
 -- ATENÇÃO: este script APAGA os chamados, o histórico, as mensagens, os
--- anexos, os comunicados, as torres e as unidades do condomínio e recria
+-- anexos, os comunicados, as reservas, as torres e as unidades do condomínio e recria
 -- tudo do zero. Só mexe em tabelas do módulo de Condomínio — nada do
 -- sistema de Gestão de Riscos é tocado. Fornecedores, categorias e
 -- configurações são mantidos.
@@ -21,9 +21,20 @@ BEGIN;
 
 -- 1) Limpeza (sem CASCADE de propósito: se alguma tabela fora do módulo
 --    apontasse para estas, o comando falharia em vez de apagar o que não deve).
-TRUNCATE TABLE chamados_historico, mensagens, anexos, agendamentos, chamados,
-               comunicados_leituras, comunicados, cond_unidades, cond_torres
-RESTART IDENTITY;
+-- As reservas (etapa 3, migração 0043) apontam para as unidades: se já
+-- existirem, saem no mesmo comando.
+DO $$
+BEGIN
+  IF to_regclass('cond_reservas') IS NOT NULL THEN
+    TRUNCATE TABLE cond_reservas, chamados_historico, mensagens, anexos, agendamentos, chamados,
+                   comunicados_leituras, comunicados, cond_unidades, cond_torres
+    RESTART IDENTITY;
+  ELSE
+    TRUNCATE TABLE chamados_historico, mensagens, anexos, agendamentos, chamados,
+                   comunicados_leituras, comunicados, cond_unidades, cond_torres
+    RESTART IDENTITY;
+  END IF;
+END $$;
 
 -- 2) Condomínio e prazos
 UPDATE cond_condominios

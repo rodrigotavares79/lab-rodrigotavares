@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import s from "@/app/condominio/condominio.module.css";
 
 export type Comunicado = {
@@ -26,7 +27,7 @@ function formatarData(iso: string) {
   return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", "");
 }
 
-export default function QuadroMensagens({ comunicados }: { comunicados: Comunicado[] }) {
+export default function QuadroMensagens({ comunicados, podePublicar = false }: { comunicados: Comunicado[]; podePublicar?: boolean }) {
   const [filtro, setFiltro] = useState("Todos");
   const [lidos, setLidos] = useState<Record<number, boolean>>({});
   const [aberto, setAberto] = useState<number | null>(null);
@@ -38,6 +39,14 @@ export default function QuadroMensagens({ comunicados }: { comunicados: Comunica
   );
   const ehNovo = (c: Comunicado) => !c.lido && !lidos[c.id];
   const naoLidas = comunicados.filter(ehNovo).length;
+
+  // O aviso fixado já aparece aberto: conta como lido assim que é exibido.
+  useEffect(() => {
+    if (fixado && !fixado.lido) {
+      setLidos((l) => ({ ...l, [fixado.id]: true }));
+      fetch(`/api/comunicados/${fixado.id}/lido`, { method: "POST" }).catch(() => {});
+    }
+  }, [fixado]);
 
   function abrir(c: Comunicado) {
     setAberto((v) => (v === c.id ? null : c.id));
@@ -51,7 +60,7 @@ export default function QuadroMensagens({ comunicados }: { comunicados: Comunica
     <section className={`${s.cartao} ${s.quadro}`}>
       <div className={s.quadroTopo}>
         <h2 className={s.titulo}>
-          Quadro de mensagens
+          Quadro de avisos
           {naoLidas > 0 && <span className={s.naoLidas}>{naoLidas} não lida{naoLidas > 1 ? "s" : ""}</span>}
         </h2>
         <div className={s.filtros}>
@@ -72,7 +81,7 @@ export default function QuadroMensagens({ comunicados }: { comunicados: Comunica
       )}
 
       <div className={s.lista}>
-        {lista.length === 0 && <div className={s.vazio}>Nenhuma mensagem por aqui.</div>}
+        {lista.length === 0 && <div className={s.vazio}>Nenhum aviso por aqui.</div>}
         {lista.map((c) => (
           <button key={c.id} type="button" onClick={() => abrir(c)} aria-expanded={aberto === c.id}
             className={`${s.mensagem} ${ehNovo(c) ? s.mensagemNova : ""} ${aberto === c.id ? s.mensagemAberta : ""}`}>
@@ -88,6 +97,9 @@ export default function QuadroMensagens({ comunicados }: { comunicados: Comunica
             <span className={s.meta} style={{ whiteSpace: "nowrap", paddingTop: 2 }}>{formatarData(c.criado_em)}</span>
           </button>
         ))}
+      </div>
+      <div style={{ padding: "0 24px 20px", fontSize: 12, fontWeight: 500 }}>
+        <Link href="/condominio/avisos">{podePublicar ? "Publicar ou gerenciar avisos" : "Ver todos os avisos"}</Link>
       </div>
     </section>
   );
