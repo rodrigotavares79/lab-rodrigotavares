@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, FormEvent } from "react";
 import Footer from "@/components/Footer";
 import cs from "../condominio.module.css";
+import AreasComuns from "@/components/condominio/AreasComuns";
 import { gerarNomesUnidades, validarLoteUnidades } from "@/lib/condominioRegras";
 
 type Condominio = { id: number; nome: string; prazoUrgenteHoras: number; prazoNormalDias: number };
@@ -264,7 +265,7 @@ export default function Configuracoes() {
           <span className="eyebrow">Gestão de Condomínio</span>
           <h1>Configurações</h1>
           <p className="lede">
-            Dados do condomínio, prazos de atendimento, categorias de chamado, torres e unidades.
+            Dados do condomínio, prazos de atendimento, áreas comuns, categorias de chamado, torres e unidades.
           </p>
 
           {carregando && <p className="text-muted" style={{ marginTop: "2rem" }}>Carregando...</p>}
@@ -307,6 +308,8 @@ export default function Configuracoes() {
                 )}
                 <Erro texto={erroGeral} />
               </form>
+
+              <AreasComuns />
 
               {/* Categorias */}
               <div className="dash-panel" style={{ marginTop: "2.5rem" }}>
