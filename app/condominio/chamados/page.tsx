@@ -21,6 +21,7 @@ type ChamadoLinha = {
   prazo_sla: string | null;
   global: boolean;
   area_comum: boolean;
+  meu: boolean;
   aberto_por_nome: string;
   aberto_por_unidade: string | null;
   criado_em: string;
@@ -150,8 +151,28 @@ export default function Chamados() {
   const [statusFiltro, setStatusFiltro] = useState("");
   const [categoriaFiltro, setCategoriaFiltro] = useState("");
   const [torreFiltro, setTorreFiltro] = useState("");
+  const [soMeus, setSoMeus] = useState(false);
   const [variasTorres, setVariasTorres] = useState(false);
   const [pagina, setPagina] = useState(1);
+
+  // Filtros vindos dos atalhos do Início (?status=Aberto, ?situacao=atrasados,
+  // ?urgencia=Urgente, ?meus=1).
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const sit = p.get("situacao");
+    if (sit === "todos" || sit === "abertos" || sit === "atrasados" || sit === "encerrados") setSituacao(sit);
+    const st = p.get("status");
+    if (st && (STATUS_CHAMADO as readonly string[]).includes(st)) {
+      setStatusFiltro(st);
+      setSituacao("todos");
+    }
+    const urg = p.get("urgencia");
+    if (urg && (URGENCIAS as readonly string[]).includes(urg)) setUrgenciaFiltro(urg);
+    if (p.get("meus") === "1") {
+      setSoMeus(true);
+      setSituacao("todos");
+    }
+  }, []);
 
   useEffect(() => {
     fetch("/api/chamados")
@@ -176,12 +197,13 @@ export default function Chamados() {
       .filter((c) => correspondeSituacao(c, situacao))
       .filter((c) => !urgenciaFiltro || c.urgencia === urgenciaFiltro)
       .filter((c) => !statusFiltro || c.status === statusFiltro)
+      .filter((c) => !soMeus || c.meu)
       .filter((c) => !categoriaFiltro || c.categoria === categoriaFiltro)
       .filter((c) => !torreFiltro || (torreFiltro === "__area_comum" ? c.area_comum : !c.area_comum && c.torre === torreFiltro))
       .sort((a, b) => compararChamados(a, b, ordenacao));
-  }, [chamados, ordenacao, busca, situacao, urgenciaFiltro, statusFiltro, categoriaFiltro, torreFiltro]);
+  }, [chamados, ordenacao, busca, situacao, urgenciaFiltro, statusFiltro, categoriaFiltro, torreFiltro, soMeus]);
   const filtrando =
-    busca.trim().length > 0 || situacao !== "todos" || !!urgenciaFiltro || !!statusFiltro || !!categoriaFiltro || !!torreFiltro;
+    busca.trim().length > 0 || situacao !== "todos" || !!urgenciaFiltro || !!statusFiltro || !!categoriaFiltro || !!torreFiltro || soMeus;
 
   // Contagem de cada filtro rápido (considerando só a busca por texto).
   const contagemSituacao = useMemo(() => {
@@ -204,7 +226,7 @@ export default function Chamados() {
   // Qualquer mudança de filtro, busca ou ordenação volta para a página 1.
   useEffect(() => {
     setPagina(1);
-  }, [busca, situacao, urgenciaFiltro, statusFiltro, categoriaFiltro, torreFiltro, ordenacao]);
+  }, [busca, situacao, urgenciaFiltro, statusFiltro, categoriaFiltro, torreFiltro, soMeus, ordenacao]);
 
   const totalPaginas = Math.max(1, Math.ceil(chamadosOrdenados.length / POR_PAGINA));
   const paginaAtual = Math.min(pagina, totalPaginas);
@@ -217,6 +239,7 @@ export default function Chamados() {
     setStatusFiltro("");
     setCategoriaFiltro("");
     setTorreFiltro("");
+    setSoMeus(false);
   }
 
   return (
@@ -224,7 +247,12 @@ export default function Chamados() {
       <section className="content-block">
         <div className="container">
           <span className="eyebrow">Gestão de Condomínio</span>
-          <h1>Chamados</h1>
+          <div className="page-header-row" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
+            <h1>Chamados</h1>
+            <Link href="/condominio/novo-chamado" className={cs.botaoPrimario}>
+              <span style={{ fontSize: 18, lineHeight: 1 }}>+</span>Abrir chamado
+            </Link>
+          </div>
           <p className="lede">
             {gerente
               ? "Todos os chamados do condomínio."
@@ -336,6 +364,14 @@ export default function Chamados() {
                     <option key={st} value={st}>{st}</option>
                   ))}
                 </select>
+                <button
+                  type="button"
+                  className={`${cs.chip} ${soMeus ? cs.chipAtivo : ""}`}
+                  aria-pressed={soMeus}
+                  onClick={() => setSoMeus(!soMeus)}
+                >
+                  Só os meus
+                </button>
                 {filtrando && (
                   <button type="button" className={cs.limparFiltros} onClick={limparFiltros}>
                     Limpar filtros

@@ -25,18 +25,19 @@ function iniciais(nome: string) {
   return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
 }
 
+// Menu enxuto: o morador vê só Início e Chamados (abrir chamado é o botão
+// em destaque nessas duas telas). A administração ganha um grupo próprio.
 export default function CondominioSidebar({ nomeCondominio = NOME_CONDOMINIO, nome, unidade, gerente, chamadosAbertos, naoLidas }: Props) {
   const pathname = usePathname();
 
   const principais: Item[] = [
     {
       rotulo: "Início", href: "/condominio", badge: naoLidas,
-      dica: plural(naoLidas, "comunicado não lido", "comunicados não lidos"),
+      dica: plural(naoLidas, "aviso não lido", "avisos não lidos"),
       destaque: true,
     },
-    { rotulo: "Abrir chamado", href: "/condominio/novo-chamado" },
     {
-      rotulo: "Lista de chamados", href: "/condominio/chamados", badge: chamadosAbertos,
+      rotulo: "Chamados", href: "/condominio/chamados", badge: chamadosAbertos,
       // Para a administração o número é de chamados atrasados (em
       // vermelho); para o condômino, os chamados dele ainda em aberto.
       dica: gerente
@@ -44,34 +45,35 @@ export default function CondominioSidebar({ nomeCondominio = NOME_CONDOMINIO, no
         : plural(chamadosAbertos, "chamado seu em aberto", "chamados seus em aberto"),
       destaque: gerente,
     },
-    { rotulo: "Relatórios", href: "/condominio/relatorios" },
   ];
   const admin: Item[] = [
-    { rotulo: "Fornecedores", href: "/condominio/fornecedores" },
+    { rotulo: "Relatórios", href: "/condominio/relatorios" },
     { rotulo: "Condôminos", href: "/condominio/condominos" },
+    { rotulo: "Fornecedores", href: "/condominio/fornecedores" },
     { rotulo: "Configurações", href: "/condominio/configuracoes" },
   ];
 
-  const ativo = (href: string) =>
-    href === "/condominio" ? pathname === href : pathname?.startsWith(href);
-
-  let n = 0;
-  const render = (it: Item) => {
-    n += 1;
-    return (
-      <Link key={it.href} href={it.href} className={`${s.menuItem} ${ativo(it.href) ? s.menuItemAtivo : ""}`}
-        aria-current={ativo(it.href) ? "page" : undefined}>
-        <span className={s.menuNum}>{String(n).padStart(2, "0")}</span>
-        <span className={s.menuRotulo}>{it.rotulo}</span>
-        {!!it.badge && (
-          <span className={`${s.menuBadge} ${it.destaque ? "" : s.menuBadgeNeutro}`} title={it.dica}>
-            <span aria-hidden="true">{it.badge}</span>
-            <span className={s.somenteLeitor}>({it.dica})</span>
-          </span>
-        )}
-      </Link>
-    );
+  // "Abrir chamado" e o detalhe de um chamado contam como a seção Chamados.
+  const ativo = (href: string) => {
+    if (href === "/condominio") return pathname === href;
+    if (href === "/condominio/chamados") {
+      return pathname?.startsWith(href) || pathname?.startsWith("/condominio/novo-chamado");
+    }
+    return pathname?.startsWith(href);
   };
+
+  const render = (it: Item) => (
+    <Link key={it.href} href={it.href} className={`${s.menuItem} ${ativo(it.href) ? s.menuItemAtivo : ""}`}
+      aria-current={ativo(it.href) ? "page" : undefined}>
+      <span className={s.menuRotulo}>{it.rotulo}</span>
+      {!!it.badge && (
+        <span className={`${s.menuBadge} ${it.destaque ? "" : s.menuBadgeNeutro}`} title={it.dica}>
+          <span aria-hidden="true">{it.badge}</span>
+          <span className={s.somenteLeitor}>({it.dica})</span>
+        </span>
+      )}
+    </Link>
+  );
 
   return (
     <aside className={s.sidebar}>
@@ -82,7 +84,7 @@ export default function CondominioSidebar({ nomeCondominio = NOME_CONDOMINIO, no
         </span>
         <span>
           <div className={s.marcaNome}>{nomeCondominio}</div>
-          <div className={s.marcaTag}>Chamados</div>
+          <div className={s.marcaTag}>Condomínio</div>
         </span>
       </Link>
 
@@ -104,12 +106,12 @@ export default function CondominioSidebar({ nomeCondominio = NOME_CONDOMINIO, no
         </span>
       </div>
       <div className={s.rodapeMenu}>
-        <a href="/condominio/privacidade" className={s.privacidade}>Política de Privacidade</a>
         <span className={s.rodapeLinks}>
-          <a href="/" className={s.privacidade}>Lab</a>
           <SignOutButton redirectUrl="/sign-in">
             <button type="button" className={s.sair}>Sair</button>
           </SignOutButton>
+          <a href="/condominio/privacidade" className={s.privacidade}>Privacidade</a>
+          {gerente && <a href="/" className={s.privacidade}>Lab</a>}
         </span>
       </div>
     </aside>

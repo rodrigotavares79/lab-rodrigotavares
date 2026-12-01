@@ -186,12 +186,32 @@
 .conteudo :global(.badge) { border-radius: 10px; line-height: 1.4; }
 .conteudo :global(.dash-table th) { font-family: var(--mc-mono), monospace; font-weight: 500; letter-spacing: .1em; }
 
+/* Celular e tablet: barra no topo, com a marca e o "Sair" na mesma linha e
+   o menu numa única linha que rola para o lado (sem quebrar em duas). */
 @media (max-width: 860px) {
   .shell { flex-direction: column; }
-  .sidebar { width: 100%; height: auto; position: static; padding: 16px; gap: 16px; }
-  .menu { flex-direction: row; flex-wrap: wrap; }
-  .menuGrupo { display: none; }
+  .sidebar {
+    width: 100%; height: auto; position: sticky; top: 0; z-index: 20;
+    padding: 12px 16px 8px; gap: 10px;
+    display: grid; grid-template-columns: 1fr auto; align-items: center;
+  }
+  .marcaTag { display: none; }
+  .marcaNome { font-size: 15px; }
+  .simbolo { width: 32px; height: 32px; }
+  .menu {
+    grid-column: 1 / -1; grid-row: 2;
+    flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: 4px;
+    scrollbar-width: none; margin: 0 -16px; padding: 0 16px;
+  }
+  .menu::-webkit-scrollbar { display: none; }
+  .menuItem { height: 36px; flex-shrink: 0; }
+  .menuGrupo {
+    display: block; flex-shrink: 0; align-self: center; padding: 0 4px 0 10px;
+    border-left: 1px solid rgba(255,255,255,.2); margin-left: 4px;
+  }
   .usuario { display: none; }
+  .rodapeMenu { grid-column: 2; grid-row: 1; margin: 0; padding: 0; }
+  .rodapeLinks a { display: none; }
 }
 
 /* --- Cadastros (Fornecedores, Catálogo de Serviços): ações por linha --- */
@@ -332,3 +352,17 @@
   display: flex;
   gap: 0.4rem;
 }
+
+/* ---------- Início: painel do dia (administração) ---------- */
+.painelDia { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.indicador {
+  display: flex; flex-direction: column; gap: 6px; padding: 18px 20px;
+  background: #fff; border: 1px solid var(--mc-borda); border-radius: 12px;
+  text-decoration: none; color: inherit !important; transition: border-color .15s, box-shadow .15s;
+}
+.indicador:hover { border-color: var(--mc-azul); box-shadow: 0 2px 10px rgba(27,47,107,.08); }
+.indicadorRotulo { font-family: var(--mc-mono), monospace; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--mc-suave); }
+.indicadorValor { font-family: var(--mc-serif), serif; font-size: 40px; line-height: 1; color: var(--mc-azul); }
+.indicadorAlerta .indicadorValor { color: var(--mc-vermelho); }
+.indicadorDica { font-size: 12px; color: var(--mc-suave); }
+.atrasado { font-size: 11px; font-weight: 600; color: var(--mc-vermelho); }
