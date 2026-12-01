@@ -116,6 +116,23 @@ com a cobrança por unidade para o boleto. "Baixar Excel" gera a planilha
 com 6 abas no navegador (`lib/planilhaXlsx.ts`). API:
 `GET /api/condominio-resumo?mes=AAAA-MM`. Sem mudança no banco.
 
+### Documentos (dez/2026)
+
+Tela `/condominio/documentos`, no menu de todos: regimento e convenção,
+normas, contratos, atas, prestação de contas e outros, agrupados por
+categoria, com busca. Só o **síndico** envia, edita e arquiva; cada
+documento é visível a **todos os moradores** ou **só à administração**
+(síndico e conselheiros). Arquivar tira da lista dos moradores e mantém o
+arquivo; para trocar o arquivo, envia-se um novo e arquiva-se o antigo.
+
+Arquivos (PDF, Word, Excel, imagem; até 4 MB, limite da Vercel por
+requisição) ficam no mesmo Blob store privado dos anexos, em
+`documentos/<condomínio>/`, e só abrem por
+`/api/condominio-documentos/[id]/arquivo` (confere condomínio e
+visibilidade a cada acesso; `?baixar=1` força o download). Banco:
+`db/migrations/0046_condominio_documentos.sql`. Regras em
+`lib/condominioDocumentos.ts` (testes em `tests/condominioDocumentos.test.mts`).
+
 ### Anexos de chamados (armazenamento privado)
 
 Fotos e PDFs dos chamados ficam num Blob store **privado** da Vercel, separado
