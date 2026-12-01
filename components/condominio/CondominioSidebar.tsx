@@ -49,7 +49,7 @@ export default function CondominioSidebar({ nomeCondominio = NOME_CONDOMINIO, no
     { rotulo: "Avisos", href: "/condominio/avisos" },
   ];
   const admin: Item[] = [
-    { rotulo: "Relatórios", href: "/condominio/relatorios" },
+    { rotulo: "Resumo do mês", href: "/condominio/resumo" },
     { rotulo: "Condôminos", href: "/condominio/condominos" },
     { rotulo: "Fornecedores", href: "/condominio/fornecedores" },
     { rotulo: "Configurações", href: "/condominio/configuracoes" },
