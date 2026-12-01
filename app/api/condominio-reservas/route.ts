@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     if (!usuario) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
 
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
     const admin = podeVisualizarAdmin(usuario.perfil);
     const hoje = hojeBrasilia();
 
@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
     if (!ehPeriodo(periodo)) return NextResponse.json({ error: "Período inválido." }, { status: 400 });
 
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
     const areas = await listarAreas(sql, condominio.id, false);
     const area = areas.find((a) => a.id === Number(areaId));
     if (!area) return NextResponse.json({ error: "Área não encontrada ou desativada." }, { status: 400 });

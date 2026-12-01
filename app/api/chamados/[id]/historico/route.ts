@@ -23,7 +23,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
 
     const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
 
-    const chamadoRows = await sql`SELECT aberto_por_email, global FROM chamados WHERE id = ${id}`;
+    const chamadoRows = await sql`SELECT aberto_por_email, global FROM chamados WHERE id = ${id} AND condominio_id = ${usuario.condominioId}`;
     if (chamadoRows.length === 0) {
       return NextResponse.json({ error: "Chamado não encontrado." }, { status: 404 });
     }
@@ -46,7 +46,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     // só se for da administração; a abertura (feita pelo morador) vira
     // "Morador". O e-mail do autor nunca sai da API.
     const restrita = emVisaoRestrita(usuario, chamado);
-    const administracao = restrita ? await emailsDaAdministracao(historico.map((h) => h.autor_email)) : new Set<string>();
+    const administracao = restrita ? await emailsDaAdministracao(usuario.condominioId, historico.map((h) => h.autor_email)) : new Set<string>();
     const linhas = historico.map(({ autor_email, ...h }) => ({
       ...h,
       autor_nome: restrita ? nomeVisivel(autor_email, h.autor_nome, usuario, administracao) : h.autor_nome,

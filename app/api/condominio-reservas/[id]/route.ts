@@ -22,7 +22,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
 
     const body = (await request.json()) ?? {};
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
 
     const rows = (await sql`
       SELECT r.id, to_char(r.data, 'YYYY-MM-DD') AS data, r.status, r.unidade_id, r.reservado_por_email,

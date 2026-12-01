@@ -1,6 +1,6 @@
 -- Reservas de demonstração do salão de festas (dados fictícios).
 --
--- ATENÇÃO: APAGA todas as reservas do condomínio e recria algumas, com
+-- ATENÇÃO: APAGA as reservas do primeiro condomínio (demonstração) e recria algumas, com
 -- datas relativas a hoje. Só mexe em cond_reservas — nada do sistema de
 -- Gestão de Riscos é tocado.
 --
@@ -9,7 +9,7 @@
 
 BEGIN;
 
-TRUNCATE TABLE cond_reservas RESTART IDENTITY;
+DELETE FROM cond_reservas WHERE condominio_id = (SELECT min(id) FROM cond_condominios);
 
 INSERT INTO cond_reservas (
   condominio_id, area_id, unidade_id, unidade_rotulo, data, periodo, preparo, status,
@@ -33,7 +33,7 @@ FROM (VALUES
   ('Bloco 3', 'Apto 308', 'beatriz.gomes@example.com', 'Beatriz Gomes', 38, 'Manhã', false, 'Cancelada', 'Dispensada', 'Reunião de condôminos do Bloco 3', 15),
   ('Bloco 1', 'Apto 105', 'fernanda.lima@example.com', 'Fernanda Lima', -6, 'Noite', false, 'Confirmada', 'A cobrar', 'Aniversário', 40)
 ) AS v(torre, apto, email, nome, dias, periodo, preparo, status, taxa_situacao, obs, criada_ha)
-JOIN cond_areas a ON a.nome = 'Salão de festas'
+JOIN cond_areas a ON a.nome = 'Salão de festas' AND a.condominio_id = (SELECT min(id) FROM cond_condominios)
 JOIN cond_condominios c ON c.id = a.condominio_id
 JOIN cond_torres t ON t.condominio_id = a.condominio_id AND t.nome = v.torre
 JOIN cond_unidades u ON u.torre_id = t.id AND u.nome = v.apto;

@@ -18,7 +18,7 @@ export async function GET() {
     }
 
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
     const gerente = podeVisualizarAdmin(usuario.perfil);
 
     const rows = (gerente
@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
     }
 
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
 
     const categoriaRows = (await sql`
       SELECT id FROM cond_categorias

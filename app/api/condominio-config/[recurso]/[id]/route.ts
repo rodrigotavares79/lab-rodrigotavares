@@ -43,7 +43,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ rec
     }
 
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
 
     // Desativar uma torre com unidades ativas deixaria moradores sem
     // unidade válida: pede para desativar as unidades antes.

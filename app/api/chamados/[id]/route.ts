@@ -29,7 +29,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     }
 
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
     const rows = (await sql`
       SELECT c.id, c.titulo, c.descricao, c.urgencia, c.status, c.prazo_sla, c.global, c.area_comum,
              c.justificativa_ultima_movimentacao, c.aberto_por_email, c.aberto_por_nome,
@@ -97,7 +97,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     }
 
     const sqlLeitura = conectar();
-    const condominio = await getCondominioAtual(sqlLeitura);
+    const condominio = await getCondominioAtual(sqlLeitura, usuario.condominioId);
     const previaRows = (await sqlLeitura`
       SELECT status, aberto_por_email, urgencia, categoria_id
       FROM chamados
@@ -167,7 +167,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
       return NextResponse.json({ error: "Fornecedor inválido." }, { status: 400 });
     }
     if (fornecedorParam !== null) {
-      const fornRows = (await sqlLeitura`SELECT ativo FROM fornecedores WHERE id = ${fornecedorParam}`) as Record<string, any>[];
+      const fornRows = (await sqlLeitura`SELECT ativo FROM fornecedores WHERE id = ${fornecedorParam} AND condominio_id = ${usuario.condominioId}`) as Record<string, any>[];
       if (fornRows.length === 0) {
         return NextResponse.json({ error: "Fornecedor não encontrado." }, { status: 400 });
       }

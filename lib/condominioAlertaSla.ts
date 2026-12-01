@@ -1,6 +1,5 @@
-import { neon } from "@neondatabase/serverless";
-import { clerkClient } from "@clerk/nextjs/server";
-import { parsePerfilCondominio, type PerfilCondominio } from "@/lib/condominioAuth";
+import { emailsPorPerfil } from "@/lib/condominioMembros";
+import { conectar, type Sql } from "@/lib/condominioDados";
 import { enviarEmail, escaparHtml, layoutEmail, URL_LAB } from "@/lib/condominioEmail";
 import { STATUS_ENCERRADOS } from "@/lib/condominioRegras";
 
@@ -34,22 +33,9 @@ function formatarDataHora(d: Date | string): string {
   });
 }
 
-async function usuariosPorPerfil(perfis: PerfilCondominio[]): Promise<{ email: string; nome: string }[]> {
-  const client = await clerkClient();
-  const { data } = await client.users.getUserList({ limit: 200 });
-  return data
-    .filter((u) => perfis.includes(parsePerfilCondominio((u.publicMetadata ?? {}) as Record<string, unknown>)))
-    .map((u) => {
-      const email =
-        u.emailAddresses.find((e) => e.id === u.primaryEmailAddressId)?.emailAddress ?? u.emailAddresses[0]?.emailAddress ?? "";
-      return { email, nome: u.fullName || email };
-    })
-    .filter((u) => !!u.email);
-}
-
 export async function verificarAlertasSla(opcoes: { intervaloMinimoMinutos?: number } = {}): Promise<ResultadoVerificacao> {
   const intervalo = opcoes.intervaloMinimoMinutos ?? 10;
-  const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
+  const sql = conectar();
 
   // Reserva a execução: só uma verificação por intervalo, mesmo com várias
   // fontes disparando ao mesmo tempo.
@@ -71,13 +57,35 @@ export async function verificarAlertasSla(opcoes: { intervaloMinimoMinutos?: num
     WHERE c.status <> ALL(${[...STATUS_ENCERRADOS]}::text[])
       AND c.prazo_sla < now()
       AND c.sla_alerta_prazo IS DISTINCT FROM c.prazo_sla
-    RETURNING c.id, c.titulo, c.urgencia, c.status, c.prazo_sla
-  `;
+    RETURNING c.id, c.titulo, c.urgencia, c.status, c.prazo_sla, c.condominio_id
+  ` as Record<string, any>[];
   if (vencidos.length === 0) {
     return { executado: true, chamadosAlertados: 0, conselheirosAvisados: 0, emailEnviado: false };
   }
 
-  const conselheiros = await usuariosPorPerfil(["conselheiro"]);
+  // Cada condomínio avisa os próprios conselheiros.
+  const porCondominio = new Map<number, Record<string, any>[]>();
+  for (const c of vencidos) {
+    const cid = Number(c.condominio_id);
+    if (!porCondominio.has(cid)) porCondominio.set(cid, []);
+    porCondominio.get(cid)!.push(c);
+  }
+  let conselheirosAvisados = 0;
+  let algumEmail = false;
+  for (const [cid, lista] of porCondominio) {
+    const r = await alertarCondominio(sql, cid, lista);
+    conselheirosAvisados += r.conselheiros;
+    algumEmail = algumEmail || r.emailEnviado;
+  }
+  return { executado: true, chamadosAlertados: vencidos.length, conselheirosAvisados, emailEnviado: algumEmail };
+}
+
+async function alertarCondominio(
+  sql: Sql,
+  condominioId: number,
+  vencidos: Record<string, any>[]
+): Promise<{ conselheiros: number; emailEnviado: boolean }> {
+  const conselheiros = await emailsPorPerfil(sql, condominioId, ["conselheiro"]);
 
   // Nota interna em cada chamado — fica registrada no próprio chamado.
   for (const c of vencidos) {
@@ -133,22 +141,19 @@ export async function verificarAlertasSla(opcoes: { intervaloMinimoMinutos?: num
     }
   }
 
-  return {
-    executado: true,
-    chamadosAlertados: vencidos.length,
-    conselheirosAvisados: conselheiros.length,
-    emailEnviado,
-  };
+  return { conselheiros: conselheiros.length, emailEnviado };
 }
 
 // Quando um conselheiro escreve uma nota interna, o síndico é avisado por
 // e-mail — é o "campo de mensagem para o síndico" do alerta de SLA.
 export async function avisarSindicoSobreNotaDoConselho(
+  condominioId: number,
   chamado: { id: number | string; titulo: string },
   conselheiro: { nome: string },
   texto: string
 ): Promise<void> {
-  const sindicos = await usuariosPorPerfil(["sindico"]);
+  const sql = conectar();
+  const sindicos = await emailsPorPerfil(sql, condominioId, ["sindico"]);
   if (sindicos.length === 0) return;
   const html = layoutEmail(
     `Mensagem do conselho sobre o chamado #${chamado.id}`,

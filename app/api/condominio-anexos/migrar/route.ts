@@ -1,25 +1,25 @@
 import { NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
-import { getUsuarioCondominio } from "@/lib/condominioAuth";
+import { getContextoCondominio } from "@/lib/condominioAuth";
 import { ehUrlPrivada, migrarAnexoPublico, armazenamentoPrivadoConfigurado } from "@/lib/condominioAnexos";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 // Migração única dos anexos antigos (store público) para o store privado.
-// Só o síndico executa. Pode ser chamada mais de uma vez: anexos já
+// Manutenção da plataforma inteira (todos os condomínios): só o
+// administrador da plataforma executa. Pode ser chamada mais de uma vez: anexos já
 // migrados são ignorados, e cada lote processa até 50 arquivos.
 //   GET  → quantos anexos ainda estão no armazenamento público
 //   POST → migra o próximo lote
 async function exigirSindico() {
-  const usuario = await getUsuarioCondominio();
-  if (!usuario || usuario.perfil !== "sindico") return null;
-  return usuario;
+  const contexto = await getContextoCondominio();
+  return contexto?.adminPlataforma ? contexto : null;
 }
 
 export async function GET() {
   if (!(await exigirSindico())) {
-    return NextResponse.json({ error: "Só o síndico pode consultar a migração de anexos." }, { status: 403 });
+    return NextResponse.json({ error: "Só o administrador da plataforma pode consultar a migração de anexos." }, { status: 403 });
   }
   const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
   const rows = await sql`
@@ -31,7 +31,7 @@ export async function GET() {
 
 export async function POST() {
   if (!(await exigirSindico())) {
-    return NextResponse.json({ error: "Só o síndico pode migrar anexos." }, { status: 403 });
+    return NextResponse.json({ error: "Só o administrador da plataforma pode migrar anexos." }, { status: 403 });
   }
   if (!armazenamentoPrivadoConfigurado()) {
     return NextResponse.json({ error: "Armazenamento privado de anexos não configurado." }, { status: 503 });

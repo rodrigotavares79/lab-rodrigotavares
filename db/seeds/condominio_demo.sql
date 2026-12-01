@@ -2,7 +2,8 @@
 -- simplificada, dez/2026). TODOS os dados são fictícios.
 --
 -- ATENÇÃO: este script APAGA os chamados, o histórico, as mensagens, os
--- anexos, os comunicados, as reservas, as torres e as unidades do condomínio e recria
+-- anexos, os comunicados, as reservas, as torres e as unidades do PRIMEIRO
+-- condomínio cadastrado (o de demonstração) e recria
 -- tudo do zero. Só mexe em tabelas do módulo de Condomínio — nada do
 -- sistema de Gestão de Riscos é tocado. Fornecedores, categorias e
 -- configurações são mantidos.
@@ -19,22 +20,35 @@
 
 BEGIN;
 
--- 1) Limpeza (sem CASCADE de propósito: se alguma tabela fora do módulo
---    apontasse para estas, o comando falharia em vez de apagar o que não deve).
--- As reservas (etapa 3, migração 0043) apontam para as unidades: se já
--- existirem, saem no mesmo comando.
+-- 1) Limpeza — só do condomínio de demonstração (o primeiro cadastrado);
+--    os demais condomínios não são tocados.
+CREATE TEMP TABLE seed_alvo ON COMMIT DROP AS SELECT min(id) AS id FROM cond_condominios;
+
+-- Membros (migração 0045) guardam a unidade: anota pelo nome para religar
+-- depois que as unidades forem recriadas.
+CREATE TEMP TABLE seed_membros_unidade (membro_id integer, torre text, unidade text) ON COMMIT DROP;
 DO $$
 BEGIN
+  IF to_regclass('cond_membros') IS NOT NULL THEN
+    INSERT INTO seed_membros_unidade
+    SELECT m.id, t.nome, u.nome FROM cond_membros m
+    JOIN cond_unidades u ON u.id = m.unidade_id LEFT JOIN cond_torres t ON t.id = u.torre_id
+    WHERE m.condominio_id = (SELECT id FROM seed_alvo);
+    UPDATE cond_membros SET unidade_id = NULL WHERE condominio_id = (SELECT id FROM seed_alvo) AND unidade_id IS NOT NULL;
+  END IF;
   IF to_regclass('cond_reservas') IS NOT NULL THEN
-    TRUNCATE TABLE cond_reservas, chamados_historico, mensagens, anexos, agendamentos, chamados,
-                   comunicados_leituras, comunicados, cond_unidades, cond_torres
-    RESTART IDENTITY;
-  ELSE
-    TRUNCATE TABLE chamados_historico, mensagens, anexos, agendamentos, chamados,
-                   comunicados_leituras, comunicados, cond_unidades, cond_torres
-    RESTART IDENTITY;
+    DELETE FROM cond_reservas WHERE condominio_id = (SELECT id FROM seed_alvo);
   END IF;
 END $$;
+
+DELETE FROM chamados_historico WHERE chamado_id IN (SELECT id FROM chamados WHERE condominio_id = (SELECT id FROM seed_alvo));
+DELETE FROM mensagens WHERE chamado_id IN (SELECT id FROM chamados WHERE condominio_id = (SELECT id FROM seed_alvo));
+DELETE FROM anexos WHERE chamado_id IN (SELECT id FROM chamados WHERE condominio_id = (SELECT id FROM seed_alvo));
+DELETE FROM agendamentos WHERE chamado_id IN (SELECT id FROM chamados WHERE condominio_id = (SELECT id FROM seed_alvo));
+DELETE FROM chamados WHERE condominio_id = (SELECT id FROM seed_alvo);
+DELETE FROM comunicados WHERE condominio_id = (SELECT id FROM seed_alvo);
+DELETE FROM cond_unidades WHERE condominio_id = (SELECT id FROM seed_alvo);
+DELETE FROM cond_torres WHERE condominio_id = (SELECT id FROM seed_alvo);
 
 -- 2) Condomínio e prazos
 UPDATE cond_condominios
@@ -50,10 +64,11 @@ SELECT (SELECT min(id) FROM cond_condominios), 'Bloco ' || n, n FROM generate_se
 INSERT INTO cond_unidades (condominio_id, torre_id, nome)
 SELECT t.condominio_id, t.id, 'Apto ' || (andar * 100 + apto)
 FROM cond_torres t, generate_series(1, 5) AS andar, generate_series(1, 10) AS apto
+WHERE t.condominio_id = (SELECT id FROM seed_alvo)
 ORDER BY t.ordem, andar, apto;
 
 INSERT INTO cond_unidades (condominio_id, torre_id, nome)
-SELECT condominio_id, id, 'Cobertura' FROM cond_torres WHERE nome = 'Bloco 3';
+SELECT condominio_id, id, 'Cobertura' FROM cond_torres WHERE nome = 'Bloco 3' AND condominio_id = (SELECT id FROM seed_alvo);
 
 -- 4) Chamados
 -- idade_h: há quantas horas foi aberto; andamento_h / encerra_h: horas
@@ -125,7 +140,7 @@ CROSS JOIN cfg
 JOIN cond_categorias cat ON cat.condominio_id = cfg.id AND cat.nome = b.categoria
 LEFT JOIN cond_torres t ON t.condominio_id = cfg.id AND t.nome = b.torre
 LEFT JOIN cond_unidades u ON u.torre_id = t.id AND u.nome = b.apto
-LEFT JOIN fornecedores f ON f.nome_fantasia = b.fornecedor
+LEFT JOIN fornecedores f ON f.nome_fantasia = b.fornecedor AND f.condominio_id = cfg.id
 ORDER BY b.criado;
 
 -- 5) Histórico: abertura, início do atendimento e encerramento.
@@ -169,5 +184,17 @@ FROM (VALUES
   ('Feira de troca de livros no playground', 'No sábado, das 10h às 12h, traga livros que você já leu e troque com os vizinhos.', 'Comunidade', false, 'Conselho', 12),
   ('Achados e perdidos: chave com chaveiro azul', 'Foi encontrada uma chave com chaveiro azul perto do bicicletário. Retirar na portaria com identificação.', 'Comunidade', false, 'Portaria', 20)
 ) AS v(titulo, corpo, categoria, fixado, autor, dias);
+
+-- 8) Religa os membros às unidades recriadas (mesmo bloco e número).
+DO $$
+BEGIN
+  IF to_regclass('cond_membros') IS NOT NULL THEN
+    UPDATE cond_membros m SET unidade_id = u.id
+    FROM seed_membros_unidade s
+    JOIN cond_torres t ON t.condominio_id = (SELECT id FROM seed_alvo) AND t.nome IS NOT DISTINCT FROM s.torre
+    JOIN cond_unidades u ON u.torre_id = t.id AND u.nome = s.unidade
+    WHERE m.id = s.membro_id;
+  END IF;
+END $$;
 
 COMMIT;

@@ -16,7 +16,7 @@ export async function POST(_req: Request, props: { params: Promise<{ id: string 
     const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
     await sql`
       INSERT INTO comunicados_leituras (comunicado_id, usuario_email)
-      VALUES (${id}, ${usuario.email})
+      SELECT id, ${usuario.email} FROM comunicados WHERE id = ${id} AND condominio_id = ${usuario.condominioId}
       ON CONFLICT DO NOTHING
     `;
     return NextResponse.json({ ok: true });

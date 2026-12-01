@@ -23,7 +23,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
 
     // Só quem pode ver o chamado lê ou escreve mensagens nele — mesma regra
     // da tela do chamado, do histórico e dos anexos.
-    const chamadoRows = await sql`SELECT aberto_por_email, global FROM chamados WHERE id = ${id}`;
+    const chamadoRows = await sql`SELECT aberto_por_email, global FROM chamados WHERE id = ${id} AND condominio_id = ${usuario.condominioId}`;
     if (chamadoRows.length === 0) {
       return NextResponse.json({ error: "Chamado não encontrado." }, { status: 404 });
     }
@@ -56,7 +56,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     // outra pessoa, moradores aparecem como "Morador"; a administração e o
     // próprio usuário continuam identificados pelo nome.
     const restrita = emVisaoRestrita(usuario, chamado);
-    const administracao = restrita ? await emailsDaAdministracao(rows.map((m) => m.autor_email)) : new Set<string>();
+    const administracao = restrita ? await emailsDaAdministracao(usuario.condominioId, rows.map((m) => m.autor_email)) : new Set<string>();
     const mensagens = rows.map(({ autor_email, ...m }) => ({
       ...m,
       autor_nome: restrita ? nomeVisivel(autor_email, m.autor_nome, usuario, administracao) : m.autor_nome,
@@ -95,7 +95,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
 
     // Só quem pode ver o chamado lê ou escreve mensagens nele — mesma regra
     // da tela do chamado, do histórico e dos anexos.
-    const chamadoRows = await sql`SELECT aberto_por_email, global, titulo FROM chamados WHERE id = ${id}`;
+    const chamadoRows = await sql`SELECT aberto_por_email, global, titulo FROM chamados WHERE id = ${id} AND condominio_id = ${usuario.condominioId}`;
     if (chamadoRows.length === 0) {
       return NextResponse.json({ error: "Chamado não encontrado." }, { status: 404 });
     }
@@ -115,7 +115,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     // e-mail. Falha no e-mail não impede a mensagem de ser gravada.
     if (usuario.perfil === "conselheiro" && !visivel) {
       try {
-        await avisarSindicoSobreNotaDoConselho({ id, titulo: chamado.titulo }, { nome: usuario.nome }, String(texto));
+        await avisarSindicoSobreNotaDoConselho(usuario.condominioId, { id, titulo: chamado.titulo }, { nome: usuario.nome }, String(texto));
       } catch (err) {
         console.error("Falha ao avisar o síndico sobre nota do conselho:", err);
       }

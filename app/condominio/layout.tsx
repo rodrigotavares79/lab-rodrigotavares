@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { verificarAlertasSla } from "@/lib/condominioAlertaSla";
 import { neon } from "@neondatabase/serverless";
-import { getUsuarioCondominio, podeVisualizarAdmin } from "@/lib/condominioAuth";
+import { getContextoCondominio, podeVisualizarAdmin } from "@/lib/condominioAuth";
 import { getCondominioAtual } from "@/lib/condominioDados";
 import { fonteMono, fonteSans, fonteSerif } from "@/lib/condominioFonts";
 import CondominioSidebar from "@/components/condominio/CondominioSidebar";
@@ -13,8 +13,28 @@ export const dynamic = "force-dynamic";
 // fixo + área de conteúdo com o tema do condomínio. O cabeçalho e o
 // rodapé globais do lab são escondidos via `.condominio-shell` (globals.css).
 export default async function CondominioLayout({ children }: { children: React.ReactNode }) {
-  const usuario = await getUsuarioCondominio();
-  if (!usuario) redirect("/sign-in");
+  const contexto = await getContextoCondominio();
+  if (!contexto) redirect("/sign-in");
+  const usuario = contexto.usuario;
+
+  // Logado, mas sem vínculo ativo com nenhum condomínio: não entra.
+  if (!usuario) {
+    return (
+      <div className={`condominio-shell ${s.shell} ${fonteSerif.variable} ${fonteMono.variable} ${fonteSans.variable}`}>
+        <main className={s.main} style={{ maxWidth: 640 }}>
+          <h1 className={s.saudacao}>Sem acesso a um condomínio</h1>
+          <p>
+            O e-mail <strong>{contexto.email}</strong> ainda não está vinculado a nenhum condomínio.
+            Peça ao síndico do seu condomínio para adicionar você em Condôminos.
+          </p>
+          {contexto.adminPlataforma && (
+            <p><a href="/condominio-plataforma">Ir para a administração da plataforma</a></p>
+          )}
+          <p><a href="/">Voltar ao Lab</a></p>
+        </main>
+      </div>
+    );
+  }
 
   // Síndico, conselheiro e conselheiro-admin veem o menu da administração
   // (o conselheiro só consulta; quem edita é o síndico).
@@ -34,7 +54,7 @@ export default async function CondominioLayout({ children }: { children: React.R
   let nomeCondominio: string | undefined;
   try {
     const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
-    nomeCondominio = (await getCondominioAtual(sql).catch(() => null))?.nome;
+    nomeCondominio = (await getCondominioAtual(sql, usuario.condominioId).catch(() => null))?.nome;
     const [abertos, mensagens] = await Promise.all([
       // Síndico/conselheiro: chamados de todo o condomínio com prazo vencido
       // (atrasados)
@@ -42,15 +62,18 @@ export default async function CondominioLayout({ children }: { children: React.R
       gerente
         ? sql`
             SELECT count(*)::int AS n FROM chamados
-            WHERE status NOT IN ('Concluído','Cancelado') AND prazo_sla < now()
+            WHERE condominio_id = ${usuario.condominioId}
+              AND status NOT IN ('Concluído','Cancelado') AND prazo_sla < now()
           `
         : sql`
             SELECT count(*)::int AS n FROM chamados
-            WHERE aberto_por_email = ${usuario.email} AND status NOT IN ('Concluído','Cancelado')
+            WHERE condominio_id = ${usuario.condominioId}
+              AND aberto_por_email = ${usuario.email} AND status NOT IN ('Concluído','Cancelado')
           `,
       sql`
         SELECT count(*)::int AS n FROM comunicados c
-        WHERE c.arquivado_em IS NULL
+        WHERE c.condominio_id = ${usuario.condominioId}
+          AND c.arquivado_em IS NULL
           AND (c.exibir_ate IS NULL OR c.exibir_ate >= (now() AT TIME ZONE 'America/Sao_Paulo')::date)
           AND NOT EXISTS (
           SELECT 1 FROM comunicados_leituras l
@@ -66,8 +89,11 @@ export default async function CondominioLayout({ children }: { children: React.R
 
   return (
     <div className={`condominio-shell ${s.shell} ${fonteSerif.variable} ${fonteMono.variable} ${fonteSans.variable}`}>
-      <CondominioSidebar nomeCondominio={nomeCondominio} nome={usuario.nome} unidade={usuario.unidade} gerente={gerente}
-        chamadosAbertos={chamadosAbertos} naoLidas={naoLidas} />
+      <CondominioSidebar nomeCondominio={nomeCondominio ?? usuario.condominioNome} nome={usuario.nome} unidade={usuario.unidade} gerente={gerente}
+        chamadosAbertos={chamadosAbertos} naoLidas={naoLidas}
+        condominioId={usuario.condominioId}
+        vinculos={contexto.vinculos.map((v) => ({ condominioId: v.condominioId, nome: v.condominioNome }))}
+        adminPlataforma={contexto.adminPlataforma} />
       <div className={s.conteudo}>{children}</div>
     </div>
   );

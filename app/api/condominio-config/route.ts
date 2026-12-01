@@ -18,7 +18,7 @@ export async function GET() {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
     const admin = podeVisualizarAdmin(usuario.perfil);
 
     const [categorias, minhaUnidade] = await Promise.all([
@@ -95,7 +95,7 @@ export async function PUT(request: NextRequest) {
     }
 
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
     // Prazos novos valem para chamados abertos daqui em diante; os já
     // abertos mantêm o prazo que tinham.
     if (dadosGerais) await sql`
