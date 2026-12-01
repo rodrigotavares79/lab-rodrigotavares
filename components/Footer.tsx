@@ -10,7 +10,7 @@ export default function Footer() {
     <footer className="site-footer">
       <div className="container">
         <span>© {new Date().getFullYear()} Rodrigo Tavares</span>
-        {noCondominio && <a href="/condominio/privacidade">Política de Privacidade</a>}
+        {noCondominio && <a href="/condominio-privacidade">Política de Privacidade</a>}
       </div>
     </footer>
   );
