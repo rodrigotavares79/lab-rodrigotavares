@@ -354,7 +354,7 @@
 }
 
 /* ---------- Início: painel do dia (administração) ---------- */
-.painelDia { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.painelDia { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
 .indicador {
   display: flex; flex-direction: column; gap: 6px; padding: 18px 20px;
   background: #fff; border: 1px solid var(--mc-borda); border-radius: 12px;

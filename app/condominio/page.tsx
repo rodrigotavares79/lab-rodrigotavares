@@ -95,7 +95,7 @@ export default async function Condominio() {
           <Indicador rotulo="Urgentes em aberto" valor={painel.urgentes}
             dica="Aguardando ou em andamento" href="/condominio/chamados?urgencia=Urgente" />
           <Indicador rotulo="Concluídos em 30 dias" valor={painel.concluidos30}
-            dica="Resolvidos no último mês" href="/condominio/chamados?situacao=encerrados" />
+            dica="Resolvidos no último mês" href="/condominio/chamados?status=Concluído" />
         </section>
       )}
 
