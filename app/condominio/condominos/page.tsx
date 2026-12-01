@@ -365,7 +365,7 @@ export default function ManutencaoDeCondominos() {
     }
   }
 
-  const podeEditar = meuPerfil === "sindico" || meuPerfil === "conselheiro";
+  const podeEditar = meuPerfil === "sindico";
   const souConselheiroAdmin = meuPerfil === "conselheiro_admin";
   const meuRegistro = usuarios.find((u) => u.id === meuId);
   const meuPrazoValido = souConselheiroAdmin && meuRegistro?.conselheiroAdminPrazoValido;

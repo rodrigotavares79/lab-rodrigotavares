@@ -34,7 +34,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     const reserva = rows[0];
 
     if (body.acao === "taxa") {
-      if (!gestor) return NextResponse.json({ error: "Só o síndico ou um conselheiro altera a cobrança." }, { status: 403 });
+      if (!gestor) return NextResponse.json({ error: "Só o síndico altera a cobrança." }, { status: 403 });
       if (body.situacao !== "A cobrar" && body.situacao !== "Dispensada") {
         return NextResponse.json({ error: "Situação da taxa inválida." }, { status: 400 });
       }

@@ -14,7 +14,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
   try {
     const usuario = await getUsuarioCondominio();
     if (!usuario || !podeGerirChamados(usuario.perfil)) {
-      return NextResponse.json({ error: "Só o síndico ou um conselheiro altera as áreas comuns." }, { status: 403 });
+      return NextResponse.json({ error: "Só o síndico altera as áreas comuns." }, { status: 403 });
     }
     const entrada = lerEntradaArea((await request.json()) ?? {});
     if (!entrada.ok) return NextResponse.json({ error: entrada.erro }, { status: 400 });

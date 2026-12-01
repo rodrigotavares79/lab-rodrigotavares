@@ -208,7 +208,10 @@ export default function DetalheDoChamado() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params?.id]);
 
-  const gerente = perfil === "sindico" || perfil === "conselheiro";
+  // Só o síndico movimenta o chamado; o conselheiro acompanha e escreve
+  // mensagens, inclusive nota interna.
+  const gerente = perfil === "sindico";
+  const notaInternaPermitida = perfil === "sindico" || perfil === "conselheiro";
 
   // Fornecedores desativados não aparecem para escolha — a não ser o que já
   // está atribuído a este chamado, para não sumir do campo.
@@ -615,7 +618,7 @@ export default function DetalheDoChamado() {
                         required
                       />
                     </div>
-                    {gerente && (
+                    {notaInternaPermitida && (
                       <div className="form-field form-field-wide">
                         <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontWeight: 400 }}>
                           <input

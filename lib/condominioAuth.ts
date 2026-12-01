@@ -139,8 +139,16 @@ export async function getUsuarioCondominio(): Promise<UsuarioCondominio | null> 
   };
 }
 
-// Edita (criar tipo/fornecedor, resolver chamado, convidar/editar condômino).
+// Edita (movimentar chamado, cadastros, configurações, avisos, reservas
+// de terceiros, convidar/editar condômino). Só o síndico: o conselheiro
+// acompanha tudo, mas não altera nada (dez/2026).
 export function podeGerirChamados(perfil: PerfilCondominio): boolean {
+  return perfil === "sindico";
+}
+
+// Escreve nota interna (visível só para a administração) nos chamados. O
+// conselheiro usa para cobrar o síndico, por exemplo quando um prazo estoura.
+export function podeEscreverNotaInterna(perfil: PerfilCondominio): boolean {
   return perfil === "sindico" || perfil === "conselheiro";
 }
 

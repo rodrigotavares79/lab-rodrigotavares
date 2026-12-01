@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
   try {
     const usuario = await getUsuarioCondominio();
     if (!usuario || !podeGerirChamados(usuario.perfil)) {
-      return NextResponse.json({ error: "Só o síndico ou conselheiro convida condôminos." }, { status: 403 });
+      return NextResponse.json({ error: "Só o síndico convida condôminos." }, { status: 403 });
     }
 
     const { email, perfil, unidadeId } = await request.json();

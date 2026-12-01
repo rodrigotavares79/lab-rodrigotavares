@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
     // Unidade: a do próprio morador ou, para a administração, a escolhida.
     const emNomeDeOutro = body.unidadeId !== undefined && body.unidadeId !== null && body.unidadeId !== "";
     if (emNomeDeOutro && !podeGerirChamados(usuario.perfil)) {
-      return NextResponse.json({ error: "Só o síndico ou um conselheiro reserva em nome de outra unidade." }, { status: 403 });
+      return NextResponse.json({ error: "Só o síndico reserva em nome de outra unidade." }, { status: 403 });
     }
     const unidade = emNomeDeOutro
       ? await buscarUnidade(sql, condominio.id, Number(body.unidadeId))

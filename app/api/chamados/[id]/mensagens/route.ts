@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
-import { getUsuarioCondominio, podeGerirChamados, podeVisualizarAdmin } from "@/lib/condominioAuth";
+import { getUsuarioCondominio, podeEscreverNotaInterna, podeVisualizarAdmin } from "@/lib/condominioAuth";
 import { emVisaoRestrita, emailsDaAdministracao, nomeVisivel } from "@/lib/condominioPrivacidade";
 import { avisarSindicoSobreNotaDoConselho } from "@/lib/condominioAlertaSla";
 
@@ -87,9 +87,9 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       return NextResponse.json({ error: "Mensagem não pode ficar vazia." }, { status: 400 });
     }
 
-    const gerente = podeGerirChamados(usuario.perfil);
-    // Condômino nunca escreve nota interna — toda mensagem dele é visível.
-    const visivel = gerente ? Boolean(visivelCondomino) : true;
+    // Só síndico e conselheiro escrevem nota interna; as mensagens dos
+    // demais são sempre visíveis ao condômino.
+    const visivel = podeEscreverNotaInterna(usuario.perfil) ? Boolean(visivelCondomino) : true;
 
     const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
 

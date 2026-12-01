@@ -5,7 +5,7 @@ import { gerarNomesUnidades, validarLoteUnidades, validarNome } from "@/lib/cond
 
 export const dynamic = "force-dynamic";
 
-// Cadastro de categorias, torres e unidades pelo síndico ou conselheiro.
+// Cadastro de categorias, torres e unidades pelo síndico.
 //   POST /api/condominio-config/categorias  { nome }
 //   POST /api/condominio-config/torres      { nome }
 //   POST /api/condominio-config/unidades    { torreId?, nome }                       — uma unidade
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ recu
   try {
     const usuario = await getUsuarioCondominio();
     if (!usuario || !podeGerirChamados(usuario.perfil)) {
-      return NextResponse.json({ error: "Só o síndico ou um conselheiro altera as configurações." }, { status: 403 });
+      return NextResponse.json({ error: "Só o síndico altera as configurações." }, { status: 403 });
     }
     const body = (await request.json()) ?? {};
     const sql = conectar();
