@@ -79,6 +79,23 @@ Para aplicar no banco (SQL Editor do Neon), nesta ordem:
    comunicados, torres e unidades do condomínio e recria dados fictícios
    (3 blocos, 151 unidades, 27 chamados). Só tabelas do condomínio.
 
+### Reserva de áreas comuns (dez/2026)
+
+Tela `/condominio/reservas` (todos os perfis) e painel "Áreas comuns" em
+Configurações. A reserva vale na hora, por dia inteiro ou período (manhã,
+tarde, noite), com opção de reservar também o dia anterior para preparação.
+Regras por área: antecedência mínima e máxima, limite de reservas por
+unidade no mês, taxa em % do salário mínimo (cobrada no boleto; a
+administração vê o total do mês e baixa a planilha) e prazo de cancelamento
+sem cobrança — depois dele, a taxa é mantida, e o síndico pode dispensar.
+Uma trava no banco (`pg_advisory_xact_lock`) impede duas reservas no mesmo
+horário. Regras em `lib/condominioReservas.ts` (testes em
+`tests/condominioReservas.test.mts`).
+
+Banco: `db/migrations/0043_condominio_reservas.sql` (cria o Salão de festas
+com as regras padrão). Demonstração opcional:
+`db/seeds/condominio_reservas_demo.sql` (apaga e recria só as reservas).
+
 ### Anexos de chamados (armazenamento privado)
 
 Fotos e PDFs dos chamados ficam num Blob store **privado** da Vercel, separado

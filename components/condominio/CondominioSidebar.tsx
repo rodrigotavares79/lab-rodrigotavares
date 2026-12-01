@@ -25,7 +25,7 @@ function iniciais(nome: string) {
   return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
 }
 
-// Menu enxuto: o morador vê só Início e Chamados (abrir chamado é o botão
+// Menu enxuto: o morador vê só Início, Chamados e Reservas (abrir chamado é o botão
 // em destaque nessas duas telas). A administração ganha um grupo próprio.
 export default function CondominioSidebar({ nomeCondominio = NOME_CONDOMINIO, nome, unidade, gerente, chamadosAbertos, naoLidas }: Props) {
   const pathname = usePathname();
@@ -45,6 +45,7 @@ export default function CondominioSidebar({ nomeCondominio = NOME_CONDOMINIO, no
         : plural(chamadosAbertos, "chamado seu em aberto", "chamados seus em aberto"),
       destaque: gerente,
     },
+    { rotulo: "Reservas", href: "/condominio/reservas" },
   ];
   const admin: Item[] = [
     { rotulo: "Relatórios", href: "/condominio/relatorios" },

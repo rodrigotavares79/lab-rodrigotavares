@@ -177,3 +177,31 @@ export async function enviarAvisoMudancaStatusChamado(
     }),
   });
 }
+
+// Confirmação de reserva de área comum para quem reservou.
+export async function enviarConfirmacaoReserva(
+  email: string,
+  nome: string,
+  r: { area: string; data: string; periodo: string; preparo: string | null; unidade: string; valorTaxa: number; cancelamentoAte: string }
+): Promise<boolean> {
+  const taxa = r.valorTaxa > 0
+    ? `<p style="font-size:14px;line-height:1.6;color:#1a1a18;margin:0 0 12px;">Taxa de uso: <strong>${r.valorTaxa.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</strong>, cobrada no boleto do condomínio.</p>`
+    : "";
+  const html = layoutEmail(
+    `Reserva confirmada: ${r.area} em ${r.data}`,
+    `
+      <p style="font-size:14px;line-height:1.6;color:#1a1a18;margin:0 0 12px;">Olá, ${escaparHtml(nome)}. Sua reserva está confirmada:</p>
+      <ul style="padding-left:18px;font-size:14px;line-height:1.6;margin:0 0 12px;color:#1a1a18;">
+        <li><strong>${escaparHtml(r.area)}</strong> — ${escaparHtml(r.data)}, ${escaparHtml(r.periodo.toLowerCase())}</li>
+        ${r.preparo ? `<li>Preparação no dia anterior: ${escaparHtml(r.preparo)}</li>` : ""}
+        <li>Unidade: ${escaparHtml(r.unidade)}</li>
+      </ul>
+      ${taxa}
+      <p style="font-size:14px;line-height:1.6;color:#1a1a18;margin:0 0 12px;">
+        Cancelamento sem cobrança até <strong>${escaparHtml(r.cancelamentoAte)}</strong>.
+      </p>
+      <p style="font-size:14px;line-height:1.6;margin:0;"><a href="${URL_LAB}/condominio/reservas" style="color:#2b3a4a;">Ver minhas reservas</a></p>
+    `
+  );
+  return enviarEmail([email], `Reserva confirmada: ${r.area} em ${r.data}`, html);
+}

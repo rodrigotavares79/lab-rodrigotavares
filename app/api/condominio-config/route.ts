@@ -81,16 +81,24 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Só o síndico ou um conselheiro altera as configurações." }, { status: 403 });
     }
     const body = (await request.json()) ?? {};
-    const erroNome = validarNome(body.nome, "Nome do condomínio", 80);
-    if (erroNome) return NextResponse.json({ error: erroNome }, { status: 400 });
-    const erroPrazo = validarPrazos(body);
-    if (erroPrazo) return NextResponse.json({ error: erroPrazo }, { status: 400 });
+    // Sem "nome", a chamada só atualiza o salário mínimo (painel de áreas comuns).
+    const dadosGerais = body.nome !== undefined;
+    if (dadosGerais) {
+      const erroNome = validarNome(body.nome, "Nome do condomínio", 80);
+      if (erroNome) return NextResponse.json({ error: erroNome }, { status: 400 });
+      const erroPrazo = validarPrazos(body);
+      if (erroPrazo) return NextResponse.json({ error: erroPrazo }, { status: 400 });
+    }
+    const salario = body.salarioMinimo === undefined ? null : Number(body.salarioMinimo);
+    if (salario !== null && (!Number.isFinite(salario) || salario <= 0 || salario > 100000)) {
+      return NextResponse.json({ error: "Salário mínimo: informe um valor em reais maior que zero." }, { status: 400 });
+    }
 
     const sql = conectar();
     const condominio = await getCondominioAtual(sql);
     // Prazos novos valem para chamados abertos daqui em diante; os já
     // abertos mantêm o prazo que tinham.
-    await sql`
+    if (dadosGerais) await sql`
       UPDATE cond_condominios SET
         nome = ${String(body.nome).trim()},
         prazo_urgente_horas = ${Number(body.prazoUrgenteHoras)},
@@ -99,6 +107,10 @@ export async function PUT(request: NextRequest) {
         atualizado_por = ${usuario.email}
       WHERE id = ${condominio.id}
     `;
+    // Base da taxa das reservas: novas reservas usam o valor novo.
+    if (salario !== null) {
+      await sql`UPDATE cond_condominios SET salario_minimo = ${Math.round(salario * 100) / 100} WHERE id = ${condominio.id}`;
+    }
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error(err);
