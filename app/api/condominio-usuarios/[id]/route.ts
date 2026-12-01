@@ -7,6 +7,7 @@ import {
   adicionarDiasUteis,
   type PerfilCondominio,
 } from "@/lib/condominioAuth";
+import { metadataDaUnidade } from "@/lib/condominioDados";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     }
 
     const { id } = params;
-    const { perfil, unidade } = await request.json();
+    const { perfil, unidadeId } = await request.json();
     if (!PERFIS_VALIDOS.includes(perfil)) {
       return NextResponse.json({ error: `Perfil inválido. Use um de: ${PERFIS_VALIDOS.join(", ")}.` }, { status: 400 });
     }
@@ -48,9 +49,14 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
       }
     }
 
+    const unidade = await metadataDaUnidade(unidadeId);
+    if (!unidade.ok) {
+      return NextResponse.json({ error: unidade.erro }, { status: 400 });
+    }
+
     const publicMetadata: Record<string, unknown> = {
       perfilCondominio: perfil,
-      unidadeCondominio: unidade || null,
+      ...unidade.metadata,
     };
 
     if (perfil === "conselheiro_admin" && perfilAnterior !== "conselheiro_admin") {

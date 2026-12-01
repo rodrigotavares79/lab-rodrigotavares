@@ -1,21 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { neon } from "@neondatabase/serverless";
 import { getUsuarioCondominio, podeGerirChamados, podeVisualizarAdmin } from "@/lib/condominioAuth";
 import { enviarAvisoMudancaStatusChamado } from "@/lib/condominioEmail";
 import { emVisaoRestrita, mascararAutorDoChamado } from "@/lib/condominioPrivacidade";
-import { calcularPrazoSla } from "@/lib/condominioSla";
+import {
+  STATUS_CHAMADO,
+  calcularPrazo,
+  ehReabertura,
+  ehStatusValido,
+  ehUrgenciaValida,
+  exigeJustificativa,
+  moradorPodeMover,
+} from "@/lib/condominioRegras";
+import { conectar, getCondominioAtual } from "@/lib/condominioDados";
 
 export const dynamic = "force-dynamic";
-
-const STATUS_VALIDOS = [
-  "Novo",
-  "Em andamento",
-  "Aguardando fornecedor",
-  "Paralisado",
-  "Resolvido",
-  "Reaberto",
-  "Cancelado",
-];
 
 export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -30,18 +28,19 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
       return NextResponse.json({ error: "ID de chamado inválido." }, { status: 400 });
     }
 
-    const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
-    const rows = await sql`
-      SELECT c.id, c.titulo, c.descricao, c.urgencia, c.status, c.prazo_sla, c.global,
+    const sql = conectar();
+    const condominio = await getCondominioAtual(sql);
+    const rows = (await sql`
+      SELECT c.id, c.titulo, c.descricao, c.urgencia, c.status, c.prazo_sla, c.global, c.area_comum,
              c.justificativa_ultima_movimentacao, c.aberto_por_email, c.aberto_por_nome,
              c.aberto_por_unidade, c.criado_em, c.atualizado_em,
-             c.tipo_id, s.nome AS servico,
+             c.categoria_id, cat.nome AS categoria,
              c.fornecedor_id, f.nome_fantasia AS fornecedor
       FROM chamados c
-      LEFT JOIN catalogo_servicos s ON s.id = c.tipo_id
+      LEFT JOIN cond_categorias cat ON cat.id = c.categoria_id
       LEFT JOIN fornecedores f ON f.id = c.fornecedor_id
-      WHERE c.id = ${id}
-    `;
+      WHERE c.id = ${id} AND c.condominio_id = ${condominio.id}
+    `) as Record<string, any>[];
 
     if (rows.length === 0) {
       return NextResponse.json({ error: "Chamado não encontrado." }, { status: 404 });
@@ -66,20 +65,10 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
   }
 }
 
-const STATUS_ABERTOS = ["Novo", "Em andamento", "Aguardando fornecedor", "Paralisado", "Reaberto"];
-
-// O que quem abriu o chamado pode fazer com ele (síndico e conselheiro
-// movimentam livremente): marcar como resolvido ou cancelar enquanto estiver
-// aberto, e reabrir se foi resolvido/cancelado. Sempre com justificativa.
-const TRANSICOES_DO_AUTOR: Record<string, string[]> = {
-  Resolvido: STATUS_ABERTOS,
-  Cancelado: STATUS_ABERTOS,
-  Reaberto: ["Resolvido", "Cancelado"],
-};
-
-// Síndico/Conselheiro alteram status, fornecedor e visibilidade. Quem abriu
-// o chamado altera só o status, dentro de TRANSICOES_DO_AUTOR. Toda mudança
-// de status exige justificativa.
+// Síndico/Conselheiro alteram status, urgência, categoria, fornecedor e
+// visibilidade. Quem abriu o chamado só conclui, cancela ou reabre (ver
+// acoesDoMorador em lib/condominioRegras.ts). Justificativa é obrigatória
+// para cancelar e para reabrir.
 export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
@@ -94,55 +83,81 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
       return NextResponse.json({ error: "ID de chamado inválido." }, { status: 400 });
     }
 
-    const body = await request.json();
-    const { status, fornecedorId, global: isGlobal, justificativa } = body ?? {};
+    const body = (await request.json()) ?? {};
+    const { status, fornecedorId, global: isGlobal, justificativa, urgencia, categoriaId } = body;
 
-    if (status !== undefined && !STATUS_VALIDOS.includes(status)) {
-      return NextResponse.json({ error: `Status inválido. Use um de: ${STATUS_VALIDOS.join(", ")}.` }, { status: 400 });
+    if (status !== undefined && !ehStatusValido(status)) {
+      return NextResponse.json({ error: `Status inválido. Use um de: ${STATUS_CHAMADO.join(", ")}.` }, { status: 400 });
     }
-    if (status !== undefined && (!justificativa || !String(justificativa).trim())) {
-      return NextResponse.json({ error: "Justificativa é obrigatória para mudar o status." }, { status: 400 });
+    if (urgencia !== undefined && !ehUrgenciaValida(urgencia)) {
+      return NextResponse.json({ error: "Urgência inválida. Use Urgente ou Normal." }, { status: 400 });
+    }
+    if (categoriaId !== undefined && !Number.isInteger(Number(categoriaId))) {
+      return NextResponse.json({ error: "Categoria inválida." }, { status: 400 });
     }
 
-    const sqlLeitura = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
-    const previaRows = await sqlLeitura`
-      SELECT c.status, c.aberto_por_email, c.urgencia, s.sla_horas, s.urgencia AS urgencia_servico
-      FROM chamados c
-      LEFT JOIN catalogo_servicos s ON s.id = c.tipo_id
-      WHERE c.id = ${id}
-    `;
+    const sqlLeitura = conectar();
+    const condominio = await getCondominioAtual(sqlLeitura);
+    const previaRows = (await sqlLeitura`
+      SELECT status, aberto_por_email, urgencia, categoria_id
+      FROM chamados
+      WHERE id = ${id} AND condominio_id = ${condominio.id}
+    `) as Record<string, any>[];
     if (previaRows.length === 0) {
       return NextResponse.json({ error: "Chamado não encontrado." }, { status: 404 });
     }
     const previa = previaRows[0];
 
-    let origensPermitidas: string[] = [];
+    const mudandoStatus = status !== undefined && status !== previa.status;
+    if (mudandoStatus && exigeJustificativa(previa.status, status) && (!justificativa || !String(justificativa).trim())) {
+      return NextResponse.json(
+        { error: status === "Cancelado" ? "Explique o motivo do cancelamento." : "Explique o motivo da reabertura." },
+        { status: 400 }
+      );
+    }
+
+    // Status de origem aceitos na gravação (trava contra alteração
+    // simultânea). Para síndico/conselheiro, qualquer um.
+    let origensPermitidas: string[] = [...STATUS_CHAMADO];
     if (!gestor) {
       if (previa.aberto_por_email !== usuario.email) {
         return NextResponse.json({ error: "Só quem abriu o chamado, o síndico ou um conselheiro pode alterá-lo." }, { status: 403 });
       }
-      if (fornecedorId !== undefined || isGlobal !== undefined) {
-        return NextResponse.json({ error: "Você pode alterar apenas o status do seu chamado." }, { status: 403 });
+      if (fornecedorId !== undefined || isGlobal !== undefined || urgencia !== undefined || categoriaId !== undefined) {
+        return NextResponse.json({ error: "Você pode apenas concluir, cancelar ou reabrir o seu chamado." }, { status: 403 });
       }
-      if (status === undefined) {
+      if (!mudandoStatus) {
         return NextResponse.json({ error: "Informe o novo status." }, { status: 400 });
       }
-      origensPermitidas = TRANSICOES_DO_AUTOR[status] ?? [];
-      if (origensPermitidas.length === 0) {
-        return NextResponse.json({ error: "Você pode marcar seu chamado como Resolvido, Cancelado ou Reaberto." }, { status: 403 });
-      }
-      if (!origensPermitidas.includes(previa.status)) {
+      if (!moradorPodeMover(previa.status, status)) {
         return NextResponse.json({ error: `Não é possível passar de "${previa.status}" para "${status}".` }, { status: 400 });
       }
+      origensPermitidas = [previa.status];
     }
 
-    // Reabrir reinicia o prazo de atendimento a partir de agora, com o SLA
-    // do serviço (corrido para urgentes, horas úteis para os demais).
-    const reabrindo = status === "Reaberto" && previa.status !== "Reaberto";
-    const prazoParam: string | null =
-      reabrindo && previa.sla_horas
-        ? calcularPrazoSla(new Date(), Number(previa.sla_horas), previa.urgencia_servico ?? previa.urgencia).toISOString()
-        : null;
+    if (categoriaId !== undefined && Number(categoriaId) !== previa.categoria_id) {
+      const catRows = (await sqlLeitura`
+        SELECT id FROM cond_categorias WHERE id = ${Number(categoriaId)} AND condominio_id = ${condominio.id} AND ativo
+      `) as Record<string, any>[];
+      if (catRows.length === 0) {
+        return NextResponse.json({ error: "Categoria não encontrada ou desativada." }, { status: 400 });
+      }
+    }
+    const categoriaParam: number | null = categoriaId !== undefined ? Number(categoriaId) : null;
+    const urgenciaParam: string | null = urgencia ?? null;
+
+    // Prazo: reabrir recomeça a contar agora; trocar a urgência recalcula a
+    // partir da abertura do chamado.
+    const reabrindo = mudandoStatus && ehReabertura(previa.status, status);
+    const mudandoUrgencia = urgenciaParam !== null && urgenciaParam !== previa.urgencia;
+    const urgenciaFinal = urgenciaParam ?? previa.urgencia;
+    const recalcularDaAbertura = mudandoUrgencia && !reabrindo;
+    const prazoParam: string | null = reabrindo
+      ? calcularPrazo(new Date(), urgenciaFinal, condominio).toISOString()
+      : null;
+    const msPrazoUrgencia = recalcularDaAbertura
+      ? calcularPrazo(new Date(0), urgenciaFinal, condominio).getTime()
+      : null;
 
     // fornecedorId: undefined = manter; null/"" = remover; número = trocar.
     const fornecedorDefinido = fornecedorId !== undefined;
@@ -152,11 +167,11 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
       return NextResponse.json({ error: "Fornecedor inválido." }, { status: 400 });
     }
     if (fornecedorParam !== null) {
-      const fornRows = await sqlLeitura`SELECT ativo FROM fornecedores WHERE id = ${fornecedorParam}`;
+      const fornRows = (await sqlLeitura`SELECT ativo FROM fornecedores WHERE id = ${fornecedorParam}`) as Record<string, any>[];
       if (fornRows.length === 0) {
         return NextResponse.json({ error: "Fornecedor não encontrado." }, { status: 400 });
       }
-      const fornecedorAtualRows = await sqlLeitura`SELECT fornecedor_id FROM chamados WHERE id = ${id}`;
+      const fornecedorAtualRows = (await sqlLeitura`SELECT fornecedor_id FROM chamados WHERE id = ${id}`) as Record<string, any>[];
       const jaEraOFornecedor = fornecedorAtualRows[0]?.fornecedor_id === fornecedorParam;
       if (fornRows[0].ativo === false && !jaEraOFornecedor) {
         return NextResponse.json({ error: "Este fornecedor está desativado e não pode receber novos chamados." }, { status: 400 });
@@ -167,20 +182,20 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     const justificativaParam: string | null =
       justificativa !== undefined && justificativa !== null ? String(justificativa) : null;
 
-    const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
+    const sql = sqlLeitura;
 
     // Leitura do estado atual, atualização e linha do histórico numa única
     // instrução SQL (atômica): se qualquer parte falhar, nada é gravado, e o
     // FOR UPDATE impede que duas movimentações simultâneas se atropelem.
     let rows: Record<string, any>[];
     try {
-      rows = await sql`
+      rows = (await sql`
         WITH atual AS (
           SELECT id, status, fornecedor_id, global, titulo, aberto_por_email, aberto_por_nome
           FROM chamados
-          WHERE id = ${id}
-            AND (${gestor}::boolean
-                 OR (aberto_por_email = ${usuario.email} AND status = ANY(${origensPermitidas}::text[])))
+          WHERE id = ${id} AND condominio_id = ${condominio.id}
+            AND (${gestor}::boolean OR aberto_por_email = ${usuario.email})
+            AND status = ANY(${origensPermitidas}::text[])
           FOR UPDATE
         ),
         upd AS (
@@ -188,7 +203,13 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
           SET status = COALESCE(${statusParam}::text, a.status),
               fornecedor_id = CASE WHEN ${fornecedorDefinido}::boolean THEN ${fornecedorParam}::int ELSE a.fornecedor_id END,
               global = COALESCE(${globalParam}::boolean, a.global),
-              prazo_sla = COALESCE(${prazoParam}::timestamptz, c.prazo_sla),
+              urgencia = COALESCE(${urgenciaParam}::text, c.urgencia),
+              categoria_id = COALESCE(${categoriaParam}::int, c.categoria_id),
+              prazo_sla = CASE
+                WHEN ${prazoParam}::timestamptz IS NOT NULL THEN ${prazoParam}::timestamptz
+                WHEN ${msPrazoUrgencia}::bigint IS NOT NULL THEN c.criado_em + make_interval(secs => ${msPrazoUrgencia}::bigint / 1000.0)
+                ELSE c.prazo_sla
+              END,
               justificativa_ultima_movimentacao = COALESCE(${justificativaParam}::text, c.justificativa_ultima_movimentacao),
               atualizado_em = now()
           FROM atual a
@@ -205,7 +226,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
           FROM upd
         )
         SELECT * FROM upd
-      `;
+      `) as Record<string, any>[];
     } catch (err) {
       // 23503 = violação de chave estrangeira (fornecedor inexistente).
       if ((err as { code?: string })?.code === "23503") {

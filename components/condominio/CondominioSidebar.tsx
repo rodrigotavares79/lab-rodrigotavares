@@ -7,6 +7,7 @@ import s from "@/app/condominio/condominio.module.css";
 import { NOME_CONDOMINIO } from "@/lib/condominioFonts";
 
 type Props = {
+  nomeCondominio?: string;
   nome: string;
   unidade: string | null;
   gerente: boolean;
@@ -24,7 +25,7 @@ function iniciais(nome: string) {
   return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
 }
 
-export default function CondominioSidebar({ nome, unidade, gerente, chamadosAbertos, naoLidas }: Props) {
+export default function CondominioSidebar({ nomeCondominio = NOME_CONDOMINIO, nome, unidade, gerente, chamadosAbertos, naoLidas }: Props) {
   const pathname = usePathname();
 
   const principais: Item[] = [
@@ -36,10 +37,10 @@ export default function CondominioSidebar({ nome, unidade, gerente, chamadosAber
     { rotulo: "Abrir chamado", href: "/condominio/novo-chamado" },
     {
       rotulo: "Lista de chamados", href: "/condominio/chamados", badge: chamadosAbertos,
-      // Para a administração o número é de chamados com prazo vencido (em
+      // Para a administração o número é de chamados atrasados (em
       // vermelho); para o condômino, os chamados dele ainda em aberto.
       dica: gerente
-        ? plural(chamadosAbertos, "chamado com prazo vencido", "chamados com prazo vencido")
+        ? plural(chamadosAbertos, "chamado atrasado", "chamados atrasados")
         : plural(chamadosAbertos, "chamado seu em aberto", "chamados seus em aberto"),
       destaque: gerente,
     },
@@ -47,8 +48,8 @@ export default function CondominioSidebar({ nome, unidade, gerente, chamadosAber
   ];
   const admin: Item[] = [
     { rotulo: "Fornecedores", href: "/condominio/fornecedores" },
-    { rotulo: "Catálogo de serviços", href: "/condominio/catalogo-de-servicos" },
     { rotulo: "Condôminos", href: "/condominio/condominos" },
+    { rotulo: "Configurações", href: "/condominio/configuracoes" },
   ];
 
   const ativo = (href: string) =>
@@ -76,11 +77,11 @@ export default function CondominioSidebar({ nome, unidade, gerente, chamadosAber
     <aside className={s.sidebar}>
       <Link href="/condominio" className={s.marca}>
         <span className={s.simbolo}>
-          <span className={s.simboloBalao}>{NOME_CONDOMINIO[0]}</span>
+          <span className={s.simboloBalao}>{nomeCondominio[0]}</span>
           <span className={s.simboloPonto} />
         </span>
         <span>
-          <div className={s.marcaNome}>{NOME_CONDOMINIO}</div>
+          <div className={s.marcaNome}>{nomeCondominio}</div>
           <div className={s.marcaTag}>Chamados</div>
         </span>
       </Link>

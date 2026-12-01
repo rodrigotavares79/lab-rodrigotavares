@@ -48,6 +48,37 @@ Reconstrução do app que estava sendo feito no Bubble (app "tavaresrodrigo").
 Schema em `db/migrations/0005_condominio_schema.sql` — rode no Neon antes de
 usar o módulo (`psql "$DATABASE_URL" -f db/migrations/0005_condominio_schema.sql`).
 
+### Versão simplificada (dez/2026)
+
+Pensada para atender do prédio pequeno ao condomínio com várias torres:
+
+- **4 status**: Aberto → Em andamento → Concluído, ou Cancelado. Reabrir =
+  voltar para Aberto. Justificativa obrigatória só para cancelar e reabrir.
+- **2 urgências**: Urgente ou Normal, escolhidas por quem abre; síndico e
+  conselheiro podem ajustar (o prazo é recalculado).
+- **Prazo** em tempo corrido: urgente em horas, normal em dias, definidos em
+  Configurações (padrão 24 h e 7 dias). Passou do prazo, o chamado aparece
+  como atrasado e os conselheiros são avisados (mesmo alerta de antes).
+- **Categorias** simples, mantidas em Configurações, no lugar do Catálogo de
+  Serviços (a tabela `catalogo_servicos` ficou no banco, mas não é mais usada).
+- **Torres/blocos** (opcionais) e **unidades**, com cadastro em lote
+  ("do andar 1 ao 15, 1 apartamento por andar"). Com uma torre só, ela não
+  aparece em lugar nenhum.
+- O morador é ligado à unidade em Condôminos (`unidadeCondominioId` no
+  Clerk). Cadastros antigos, só com o texto, são ligados pelo rótulo.
+
+Regras puras em `lib/condominioRegras.ts` (testes em
+`tests/condominioRegras.test.mts`); leituras comuns em
+`lib/condominioDados.ts`; API de configurações em `app/api/condominio-config/`.
+
+Para aplicar no banco (SQL Editor do Neon), nesta ordem:
+
+1. `db/migrations/0042_condominio_simplificado.sql` — cria as tabelas
+   `cond_*` e converte os chamados existentes. Não apaga nada.
+2. *(opcional)* `db/seeds/condominio_demo.sql` — **apaga** chamados,
+   comunicados, torres e unidades do condomínio e recria dados fictícios
+   (3 blocos, 151 unidades, 27 chamados). Só tabelas do condomínio.
+
 ### Anexos de chamados (armazenamento privado)
 
 Fotos e PDFs dos chamados ficam num Blob store **privado** da Vercel, separado

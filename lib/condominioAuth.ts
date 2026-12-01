@@ -8,7 +8,10 @@ import { enviarAvisoPrazoConselheiroAdmin } from "@/lib/condominioEmail";
 //
 // Chaves esperadas no publicMetadata:
 //   perfilCondominio: "sindico" | "conselheiro" | "conselheiro_admin" | "condomino"
-//   unidadeCondominio: string (ex.: "Bloco 2, Apto 304")
+//   unidadeCondominio: string (ex.: "Bloco 2, Apto 304") — rótulo, para exibição
+//   unidadeCondominioId: number — unidade cadastrada em Configurações
+//     (cond_unidades). Usuários antigos, sem o id, são ligados à unidade
+//     pelo rótulo (ver lib/condominioDados.ts).
 //   conselheiroAdminPrazoAte: string ISO — só existe enquanto perfilCondominio = conselheiro_admin
 //   conselheiroAdminAvisado: boolean — já recebeu o e-mail de aviso de prazo (ciclo atual)
 //
@@ -25,6 +28,7 @@ export type UsuarioCondominio = {
   nome: string;
   perfil: PerfilCondominio;
   unidade: string | null;
+  unidadeId: number | null;
   conselheiroAdminPrazoAte: string | null;
   diasUteisRestantes: number | null;
   conselheiroAdminPrazoValido: boolean;
@@ -66,6 +70,11 @@ export function parsePerfilCondominio(metadata: Record<string, unknown>): Perfil
   return v === "sindico" || v === "conselheiro" || v === "conselheiro_admin" ? v : "condomino";
 }
 
+export function parseUnidadeId(metadata: Record<string, unknown>): number | null {
+  const v = Number(metadata.unidadeCondominioId);
+  return Number.isInteger(v) && v > 0 ? v : null;
+}
+
 export function calcularPrazoConselheiroAdmin(metadata: Record<string, unknown>, agora: Date) {
   const prazoBruto = metadata.conselheiroAdminPrazoAte;
   const prazoISO = typeof prazoBruto === "string" ? prazoBruto : null;
@@ -94,6 +103,7 @@ export async function getUsuarioCondominio(): Promise<UsuarioCondominio | null> 
     ?? "";
   const nome = user.fullName || email || "Usuário";
   const unidade = typeof metadata.unidadeCondominio === "string" ? metadata.unidadeCondominio : null;
+  const unidadeId = parseUnidadeId(metadata);
 
   const agora = new Date();
   const { prazoISO, diasUteisRestantes, prazoValido } = calcularPrazoConselheiroAdmin(metadata, agora);
@@ -122,6 +132,7 @@ export async function getUsuarioCondominio(): Promise<UsuarioCondominio | null> 
     nome,
     perfil,
     unidade,
+    unidadeId,
     conselheiroAdminPrazoAte: prazoISO,
     diasUteisRestantes,
     conselheiroAdminPrazoValido: prazoValido,
