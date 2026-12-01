@@ -370,7 +370,7 @@
 /* ---------- Reservas: calendário ---------- */
 .calendario { background: #fff; border: 1px solid var(--mc-borda); border-radius: 12px; padding: 16px; }
 .calendarioTopo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.calendarioMes { font-family: var(--mc-serif), serif; font-size: 22px; color: var(--mc-azul); text-transform: capitalize; }
+.calendarioMes { font-family: var(--mc-serif), serif; font-size: 22px; color: var(--mc-azul); }
 .calendarioGrade { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .calendarioSemana { font-family: var(--mc-mono), monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--mc-suave); text-align: center; padding: 4px 0; }
 .dia {
