@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { verificarAlertasSla } from "@/lib/condominioAlertaSla";
 import { neon } from "@neondatabase/serverless";
-import { getUsuarioCondominio, podeGerirChamados } from "@/lib/condominioAuth";
+import { getUsuarioCondominio, podeVisualizarAdmin } from "@/lib/condominioAuth";
 import { getCondominioAtual } from "@/lib/condominioDados";
 import { fonteMono, fonteSans, fonteSerif } from "@/lib/condominioFonts";
 import CondominioSidebar from "@/components/condominio/CondominioSidebar";
@@ -16,7 +16,9 @@ export default async function CondominioLayout({ children }: { children: React.R
   const usuario = await getUsuarioCondominio();
   if (!usuario) redirect("/sign-in");
 
-  const gerente = podeGerirChamados(usuario.perfil);
+  // Síndico, conselheiro e conselheiro-admin veem o menu da administração
+  // (o conselheiro só consulta; quem edita é o síndico).
+  const gerente = podeVisualizarAdmin(usuario.perfil);
 
   // Verificação de prazos vencidos "pegando carona" no uso do sistema: no
   // máximo uma a cada 10 minutos (a reserva no banco descarta as demais

@@ -23,6 +23,7 @@ export default function Fornecedores() {
   const [erroLista, setErroLista] = useState<string | null>(null);
   const [editando, setEditando] = useState<Fornecedor | null>(null);
   const [alterandoId, setAlterandoId] = useState<number | null>(null);
+  const [podeEditar, setPodeEditar] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   function iniciarEdicao(f: Fornecedor) {
@@ -60,6 +61,7 @@ export default function Fornecedores() {
       .then((d) => {
         if (d.error) throw new Error(d.error);
         setFornecedores(d.fornecedores || []);
+        setPodeEditar(!!d.podeEditar);
       })
       .catch((e) => setErroLista(e.message || "Erro ao carregar fornecedores."))
       .finally(() => setCarregando(false));
@@ -114,6 +116,7 @@ export default function Fornecedores() {
             Empresas e contatos usados para atender os chamados do condomínio.
           </p>
 
+          {podeEditar && (
           <form className="risk-form" onSubmit={handleSubmit} ref={formRef} key={editando ? `editar-${editando.id}` : "novo"}>
             <fieldset className="form-section">
               <legend>{editando ? `Editar Fornecedor — ${editando.nome_fantasia}` : "Cadastrar Fornecedor"}</legend>
@@ -166,6 +169,7 @@ export default function Fornecedores() {
               </div>
             )}
           </form>
+          )}
 
           {carregando && <p className="text-muted" style={{ marginTop: "2rem" }}>Carregando...</p>}
 
@@ -202,7 +206,7 @@ export default function Fornecedores() {
                           <th>E-mail</th>
                           <th>Telefone</th>
                           <th>Situação</th>
-                          <th aria-label="Ações" />
+                          {podeEditar && <th aria-label="Ações" />}
                         </tr>
                       </thead>
                       <tbody>
@@ -218,16 +222,18 @@ export default function Fornecedores() {
                                 {f.ativo ? "Ativo" : "Inativo"}
                               </span>
                             </td>
-                            <td>
-                              <div className={s.acoesLinha}>
-                                <button type="button" className={s.acaoTabela} onClick={() => iniciarEdicao(f)}>
-                                  Editar
-                                </button>
-                                <button type="button" className={s.acaoTabela} disabled={alterandoId === f.id} onClick={() => alternarAtivo(f)}>
-                                  {f.ativo ? "Desativar" : "Reativar"}
-                                </button>
-                              </div>
-                            </td>
+                            {podeEditar && (
+                              <td>
+                                <div className={s.acoesLinha}>
+                                  <button type="button" className={s.acaoTabela} onClick={() => iniciarEdicao(f)}>
+                                    Editar
+                                  </button>
+                                  <button type="button" className={s.acaoTabela} disabled={alterandoId === f.id} onClick={() => alternarAtivo(f)}>
+                                    {f.ativo ? "Desativar" : "Reativar"}
+                                  </button>
+                                </div>
+                              </td>
+                            )}
                           </tr>
                         ))}
                       </tbody>

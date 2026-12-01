@@ -121,7 +121,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     let origensPermitidas: string[] = [...STATUS_CHAMADO];
     if (!gestor) {
       if (previa.aberto_por_email !== usuario.email) {
-        return NextResponse.json({ error: "Só quem abriu o chamado, o síndico ou um conselheiro pode alterá-lo." }, { status: 403 });
+        return NextResponse.json({ error: "Só quem abriu o chamado ou o síndico pode alterá-lo." }, { status: 403 });
       }
       if (fornecedorId !== undefined || isGlobal !== undefined || urgencia !== undefined || categoriaId !== undefined) {
         return NextResponse.json({ error: "Você pode apenas concluir, cancelar ou reabrir o seu chamado." }, { status: 403 });

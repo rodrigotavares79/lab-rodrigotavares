@@ -28,7 +28,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ rec
   try {
     const usuario = await getUsuarioCondominio();
     if (!usuario || !podeGerirChamados(usuario.perfil)) {
-      return NextResponse.json({ error: "Só o síndico ou um conselheiro altera as configurações." }, { status: 403 });
+      return NextResponse.json({ error: "Só o síndico altera as configurações." }, { status: 403 });
     }
     const body = (await request.json()) ?? {};
     let nome: string | null = null;

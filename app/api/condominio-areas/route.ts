@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 // Áreas comuns reserváveis (Configurações).
 // GET: administração vê todas, com o salário mínimo usado na taxa.
-// POST: síndico ou conselheiro cadastra uma área nova.
+// POST: o síndico cadastra uma área nova.
 export async function GET() {
   try {
     const usuario = await getUsuarioCondominio();
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   try {
     const usuario = await getUsuarioCondominio();
     if (!usuario || !podeGerirChamados(usuario.perfil)) {
-      return NextResponse.json({ error: "Só o síndico ou um conselheiro altera as áreas comuns." }, { status: 403 });
+      return NextResponse.json({ error: "Só o síndico altera as áreas comuns." }, { status: 403 });
     }
     const entrada = lerEntradaArea((await request.json()) ?? {});
     if (!entrada.ok) return NextResponse.json({ error: entrada.erro }, { status: 400 });

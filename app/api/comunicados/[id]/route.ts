@@ -16,7 +16,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
   try {
     const usuario = await getUsuarioCondominio();
     if (!usuario || !podeGerirChamados(usuario.perfil)) {
-      return NextResponse.json({ error: "Só o síndico ou um conselheiro altera avisos." }, { status: 403 });
+      return NextResponse.json({ error: "Só o síndico altera avisos." }, { status: 403 });
     }
     const body = (await request.json()) ?? {};
     const sql = conectar();

@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
   try {
     const usuario = await getUsuarioCondominio();
     if (!usuario || !podeGerirChamados(usuario.perfil)) {
-      return NextResponse.json({ error: "Só o síndico ou um conselheiro publica avisos." }, { status: 403 });
+      return NextResponse.json({ error: "Só o síndico publica avisos." }, { status: 403 });
     }
     const body = (await request.json()) ?? {};
     const entrada = lerAviso(body, hojeBrasilia());

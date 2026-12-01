@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // GET: qualquer usuário logado recebe nome, prazos, categorias ativas e a
 // própria unidade (usados na abertura de chamado). Síndico, conselheiro e
 // conselheiro-admin recebem também todas as categorias, torres e unidades.
-// PUT: síndico ou conselheiro alteram nome e prazos.
+// PUT: o síndico altera nome e prazos.
 export async function GET() {
   try {
     const usuario = await getUsuarioCondominio();
@@ -78,7 +78,7 @@ export async function PUT(request: NextRequest) {
   try {
     const usuario = await getUsuarioCondominio();
     if (!usuario || !podeGerirChamados(usuario.perfil)) {
-      return NextResponse.json({ error: "Só o síndico ou um conselheiro altera as configurações." }, { status: 403 });
+      return NextResponse.json({ error: "Só o síndico altera as configurações." }, { status: 403 });
     }
     const body = (await request.json()) ?? {};
     // Sem "nome", a chamada só atualiza o salário mínimo (painel de áreas comuns).

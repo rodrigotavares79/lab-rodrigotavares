@@ -12,7 +12,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
   try {
     const usuario = await getUsuarioCondominio();
     if (!usuario || !podeGerirChamados(usuario.perfil)) {
-      return NextResponse.json({ error: "Só o síndico ou conselheiro pode alterar fornecedores." }, { status: 403 });
+      return NextResponse.json({ error: "Só o síndico pode alterar fornecedores." }, { status: 403 });
     }
     const { id } = params;
     if (!/^\d+$/.test(id ?? "")) {

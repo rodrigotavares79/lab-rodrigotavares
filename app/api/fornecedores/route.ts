@@ -18,7 +18,7 @@ export async function GET() {
       SELECT id, nome_fantasia, cnpj, categoria_servico, nome_contato, email, telefone, ativo, criado_em
       FROM fornecedores ORDER BY ativo DESC, nome_fantasia ASC
     `;
-    return NextResponse.json({ fornecedores: rows });
+    return NextResponse.json({ fornecedores: rows, podeEditar: podeGerirChamados(usuario.perfil) });
   } catch (err) {
     console.error(err);
     return NextResponse.json({ error: "Erro ao buscar fornecedores." }, { status: 500 });
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
   try {
     const usuario = await getUsuarioCondominio();
     if (!usuario || !podeGerirChamados(usuario.perfil)) {
-      return NextResponse.json({ error: "Só o síndico ou conselheiro cadastra fornecedor." }, { status: 403 });
+      return NextResponse.json({ error: "Só o síndico cadastra fornecedor." }, { status: 403 });
     }
 
     const { nomeFantasia, cnpj, categoriaServico, nomeContato, email, telefone } = await request.json();

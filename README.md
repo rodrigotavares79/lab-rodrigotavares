@@ -139,10 +139,12 @@ como um JSON:
 
 `perfilCondominio` aceita `"sindico"`, `"conselheiro"`, `"conselheiro_admin"`
 ou `"condomino"`. Sem esse campo definido, o usuário é tratado como condômino
-(perfil menos privilegiado). Síndico e conselheiro veem e resolvem todos os
-chamados, cadastram fornecedor/tipo de chamado e gerenciam condôminos;
-condômino só vê os chamados que abriu, mais os marcados como "visível a
-todos".
+(perfil menos privilegiado). Só o **síndico** edita: movimenta chamados,
+mantém cadastros, configurações, avisos e reservas de terceiros, e gerencia
+condôminos. O **conselheiro** vê todos os chamados e as telas da
+administração, mas não altera nada; pode escrever mensagens nos chamados,
+inclusive nota interna para o síndico (dez/2026). O condômino só vê os
+chamados que abriu, mais os marcados como "visível a todos".
 
 ### Sucessão de síndico (conselheiro-admin)
 
