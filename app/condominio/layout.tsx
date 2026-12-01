@@ -30,7 +30,7 @@ export default async function CondominioLayout({ children }: { children: React.R
           {contexto.adminPlataforma && (
             <p><a href="/condominio-plataforma">Ir para a administração da plataforma</a></p>
           )}
-          <p><a href="/">Voltar ao Lab</a></p>
+          <p><a href="/condominio-privacidade">Política de privacidade</a> · <a href="/">Voltar ao Lab</a></p>
         </main>
       </div>
     );

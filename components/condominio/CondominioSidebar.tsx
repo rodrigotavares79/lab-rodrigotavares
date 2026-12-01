@@ -142,7 +142,7 @@ export default function CondominioSidebar({
           <SignOutButton redirectUrl="/sign-in">
             <button type="button" className={s.sair}>Sair</button>
           </SignOutButton>
-          <a href="/condominio/privacidade" className={s.privacidade}>Privacidade</a>
+          <a href="/condominio-privacidade" className={s.privacidade}>Privacidade</a>
           {adminPlataforma && <a href="/condominio-plataforma" className={s.privacidade}>Plataforma</a>}
           {gerente && <a href="/" className={s.privacidade}>Lab</a>}
         </span>

@@ -4,7 +4,9 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 // e os arquivos internos do Next.js/Clerk).
 // /api/condominio-sla/verificar é chamada pelos agendadores (Vercel e
 // GitHub), sem sessão — a própria rota explica por que isso é seguro.
-const isPublicRoute = createRouteMatcher(["/sign-in(.*)", "/api/condominio-sla/verificar"]);
+// /condominio-privacidade é a política de privacidade do condomínio: texto
+// público, para o morador ler antes de aceitar o convite.
+const isPublicRoute = createRouteMatcher(["/sign-in(.*)", "/api/condominio-sla/verificar", "/condominio-privacidade"]);
 
 export default clerkMiddleware(async (auth, req) => {
   if (!isPublicRoute(req)) {
