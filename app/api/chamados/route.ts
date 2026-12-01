@@ -24,6 +24,7 @@ export async function GET() {
     const rows = (gerente
       ? await sql`
           SELECT c.id, c.titulo, c.status, c.urgencia, c.prazo_sla, c.global, c.area_comum,
+                 (c.aberto_por_email = ${usuario.email}) AS meu,
                  c.aberto_por_nome, c.aberto_por_unidade, c.criado_em, c.descricao,
                  cat.nome AS categoria, t.nome AS torre, f.nome_fantasia AS fornecedor
           FROM chamados c
@@ -36,6 +37,7 @@ export async function GET() {
         `
       : await sql`
           SELECT c.id, c.titulo, c.status, c.urgencia, c.prazo_sla, c.global, c.area_comum,
+                 (c.aberto_por_email = ${usuario.email}) AS meu,
                  c.aberto_por_nome, c.aberto_por_unidade, c.aberto_por_email, c.criado_em, c.descricao,
                  cat.nome AS categoria, t.nome AS torre, f.nome_fantasia AS fornecedor
           FROM chamados c
