@@ -15,7 +15,7 @@ export async function GET() {
     const usuario = await getUsuarioCondominio();
     if (!usuario) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
     const admin = podeVisualizarAdmin(usuario.perfil);
     const hoje = hojeBrasilia();
     const avisos = await sql`
@@ -25,7 +25,7 @@ export async function GET() {
              (l.comunicado_id IS NOT NULL) AS lido
       FROM comunicados c
       LEFT JOIN comunicados_leituras l ON l.comunicado_id = c.id AND l.usuario_email = ${usuario.email}
-      WHERE (c.condominio_id = ${condominio.id} OR c.condominio_id IS NULL)
+      WHERE c.condominio_id = ${condominio.id}
         AND (${admin}::boolean OR (c.arquivado_em IS NULL AND (c.exibir_ate IS NULL OR c.exibir_ate >= ${hoje}::date)))
       ORDER BY (c.arquivado_em IS NOT NULL), c.fixado DESC, c.criado_em DESC
       LIMIT 200
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     if (!entrada.ok) return NextResponse.json({ error: entrada.erro }, { status: 400 });
     const a = entrada.aviso;
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
 
     const [, inseridos] = (await sql.transaction([
       sql`UPDATE comunicados SET fixado = false WHERE ${a.fixado}::boolean AND fixado AND condominio_id = ${condominio.id}`,
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
     let enviados = 0;
     if (body.enviarEmail === true) {
       try {
-        const emails = (await emailsDosMoradores()).filter((e) => e !== usuario.email);
+        const emails = (await emailsDosMoradores(usuario.condominioId)).filter((e) => e !== usuario.email.toLowerCase());
         enviados = await enviarEmailsIndividuais(emails, `Aviso do condomínio: ${a.titulo}`, htmlDoAviso(a));
         await sql`UPDATE comunicados SET email_enviado_em = now(), email_destinatarios = ${enviados} WHERE id = ${id}`;
       } catch (err) {

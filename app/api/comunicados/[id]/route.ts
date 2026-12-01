@@ -20,11 +20,11 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     }
     const body = (await request.json()) ?? {};
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
     const avisoId = Number(id);
 
     const existe = (await sql`
-      SELECT id FROM comunicados WHERE id = ${avisoId} AND (condominio_id = ${condominio.id} OR condominio_id IS NULL)
+      SELECT id FROM comunicados WHERE id = ${avisoId} AND condominio_id = ${condominio.id}
     `) as Record<string, any>[];
     if (existe.length === 0) return NextResponse.json({ error: "Aviso não encontrado." }, { status: 404 });
 

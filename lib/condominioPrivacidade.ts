@@ -1,5 +1,5 @@
-import { clerkClient } from "@clerk/nextjs/server";
-import { parsePerfilCondominio, podeVisualizarAdmin, type UsuarioCondominio } from "@/lib/condominioAuth";
+import { podeVisualizarAdmin, type UsuarioCondominio } from "@/lib/condominioAuth";
+import { conectar } from "@/lib/condominioDados";
 
 // Privacidade em chamados globais ("visíveis a todos").
 //
@@ -33,20 +33,20 @@ export function mascararAutorDoChamado<T extends Record<string, unknown>>(chamad
 // Descobre, entre os e-mails informados, quais pertencem à administração
 // (síndico, conselheiro, conselheiro-admin). Usado para manter visível o
 // nome de quem respondeu pela administração e ocultar o de moradores.
-export async function emailsDaAdministracao(emails: (string | null | undefined)[]): Promise<Set<string>> {
-  const unicos = Array.from(new Set(emails.filter((e): e is string => !!e)));
+export async function emailsDaAdministracao(
+  condominioId: number,
+  emails: (string | null | undefined)[]
+): Promise<Set<string>> {
+  const unicos = Array.from(new Set(emails.filter((e): e is string => !!e).map((e) => e.toLowerCase())));
   const resultado = new Set<string>();
   if (unicos.length === 0) return resultado;
-
-  const client = await clerkClient();
-  const { data } = await client.users.getUserList({ emailAddress: unicos, limit: 100 });
-  for (const u of data) {
-    const perfil = parsePerfilCondominio((u.publicMetadata ?? {}) as Record<string, unknown>);
-    if (!podeVisualizarAdmin(perfil)) continue;
-    for (const e of u.emailAddresses) {
-      if (unicos.includes(e.emailAddress)) resultado.add(e.emailAddress);
-    }
-  }
+  const rows = (await conectar()`
+    SELECT email FROM cond_membros
+    WHERE condominio_id = ${condominioId} AND ativo
+      AND perfil IN ('sindico', 'conselheiro', 'conselheiro_admin')
+      AND lower(email) = ANY(${unicos}::text[])
+  `) as { email: string }[];
+  for (const r of rows) resultado.add(r.email.toLowerCase());
   return resultado;
 }
 
@@ -60,6 +60,6 @@ export function nomeVisivel(
   administracao: Set<string>
 ): string | null {
   if (!autorEmail) return autorNome ?? null;
-  if (autorEmail === usuario.email || administracao.has(autorEmail)) return autorNome ?? null;
+  if (autorEmail.toLowerCase() === usuario.email.toLowerCase() || administracao.has(autorEmail.toLowerCase())) return autorNome ?? null;
   return ROTULO_MORADOR;
 }

@@ -16,7 +16,8 @@ export async function GET() {
     const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
     const rows = await sql`
       SELECT id, nome_fantasia, cnpj, categoria_servico, nome_contato, email, telefone, ativo, criado_em
-      FROM fornecedores ORDER BY ativo DESC, nome_fantasia ASC
+      FROM fornecedores WHERE condominio_id = ${usuario.condominioId}
+      ORDER BY ativo DESC, nome_fantasia ASC
     `;
     return NextResponse.json({ fornecedores: rows, podeEditar: podeGerirChamados(usuario.perfil) });
   } catch (err) {
@@ -39,8 +40,8 @@ export async function POST(request: NextRequest) {
 
     const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
     const rows = await sql`
-      INSERT INTO fornecedores (nome_fantasia, cnpj, categoria_servico, nome_contato, email, telefone, cadastrado_por)
-      VALUES (${nomeFantasia}, ${cnpj || null}, ${categoriaServico || null}, ${nomeContato || null}, ${email || null}, ${telefone || null}, ${usuario.email})
+      INSERT INTO fornecedores (condominio_id, nome_fantasia, cnpj, categoria_servico, nome_contato, email, telefone, cadastrado_por)
+      VALUES (${usuario.condominioId}, ${nomeFantasia}, ${cnpj || null}, ${categoriaServico || null}, ${nomeContato || null}, ${email || null}, ${telefone || null}, ${usuario.email})
       RETURNING id, nome_fantasia, cnpj, categoria_servico, nome_contato, email, telefone, ativo, criado_em
     `;
     return NextResponse.json({ fornecedor: rows[0] });

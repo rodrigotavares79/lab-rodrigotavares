@@ -34,7 +34,7 @@ export default async function Condominio() {
 
   const admin = podeVisualizarAdmin(usuario.perfil);
   const sql = conectar();
-  const condominio = await getCondominioAtual(sql);
+  const condominio = await getCondominioAtual(sql, usuario.condominioId);
 
   const [comunicados, chamados, painelRows] = await Promise.all([
     (sql`
@@ -42,7 +42,7 @@ export default async function Condominio() {
              (l.comunicado_id IS NOT NULL) AS lido
       FROM comunicados c
       LEFT JOIN comunicados_leituras l ON l.comunicado_id = c.id AND l.usuario_email = ${usuario.email}
-      WHERE (c.condominio_id = ${condominio.id} OR c.condominio_id IS NULL)
+      WHERE c.condominio_id = ${condominio.id}
         AND c.arquivado_em IS NULL
         AND (c.exibir_ate IS NULL OR c.exibir_ate >= (now() AT TIME ZONE 'America/Sao_Paulo')::date)
       ORDER BY c.fixado DESC, c.criado_em DESC

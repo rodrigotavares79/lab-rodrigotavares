@@ -1,37 +1,59 @@
-import { currentUser, clerkClient } from "@clerk/nextjs/server";
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { currentUser } from "@clerk/nextjs/server";
+import { neon } from "@neondatabase/serverless";
 import { enviarAvisoPrazoConselheiroAdmin } from "@/lib/condominioEmail";
+import { rotuloUnidade } from "@/lib/condominioRegras";
 
-// Papel do usuário dentro do módulo de Gestão de Condomínio. Guardado no
-// publicMetadata do Clerk (Dashboard > Users > selecionar usuário > Metadata
-// > Public), já que o projeto não tem uma tabela própria de usuários —
-// mesmo padrão usado pra controlar quem pode logar (Clerk > Restrictions).
+// Quem é o usuário dentro do módulo de Gestão de Condomínio (dez/2026).
 //
-// Chaves esperadas no publicMetadata:
-//   perfilCondominio: "sindico" | "conselheiro" | "conselheiro_admin" | "condomino"
-//   unidadeCondominio: string (ex.: "Bloco 2, Apto 304") — rótulo, para exibição
-//   unidadeCondominioId: number — unidade cadastrada em Configurações
-//     (cond_unidades). Usuários antigos, sem o id, são ligados à unidade
-//     pelo rótulo (ver lib/condominioDados.ts).
-//   conselheiroAdminPrazoAte: string ISO — só existe enquanto perfilCondominio = conselheiro_admin
-//   conselheiroAdminAvisado: boolean — já recebeu o e-mail de aviso de prazo (ciclo atual)
+// O login continua no Clerk, mas o vínculo com cada condomínio — perfil,
+// unidade, prazo de conselheiro-admin — fica no banco, em cond_membros
+// (migração 0045), ligado pelo e-mail principal do Clerk. Um mesmo e-mail
+// pode participar de vários condomínios e escolhe em qual está trabalhando;
+// a escolha fica no cookie COOKIE_CONDOMINIO e é sempre conferida contra os
+// vínculos ativos.
+//
+// Quem não tem vínculo ativo não entra no condomínio (antes, qualquer
+// usuário do Lab entrava como condômino).
 //
 // Regras de negócio (ver README):
-//   - Só pode existir 1 síndico e 1 conselheiro-admin por vez.
-//   - Conselheiro-admin tem as funções de condômino, mais o poder (temporário,
-//     30 dias úteis, renovável) de cadastrar um novo síndico. Em tudo mais que
-//     é exclusivo de síndico, ele só visualiza.
+//   - Um síndico e um conselheiro-admin por condomínio (índices no banco).
+//   - Só o síndico edita; o conselheiro acompanha e escreve mensagens.
+//   - Conselheiro-admin: funções de condômino, mais o poder (temporário,
+//     30 dias úteis, renovável) de cadastrar um novo síndico.
 export type PerfilCondominio = "sindico" | "conselheiro" | "conselheiro_admin" | "condomino";
 
+export const PERFIS_CONDOMINIO: PerfilCondominio[] = ["sindico", "conselheiro", "conselheiro_admin", "condomino"];
+
+export const COOKIE_CONDOMINIO = "condominio_ativo";
+
 export type UsuarioCondominio = {
+  // Id do vínculo (cond_membros.id), em texto.
   id: string;
+  clerkUserId: string;
   email: string;
   nome: string;
   perfil: PerfilCondominio;
+  condominioId: number;
+  condominioNome: string;
   unidade: string | null;
   unidadeId: number | null;
   conselheiroAdminPrazoAte: string | null;
   diasUteisRestantes: number | null;
   conselheiroAdminPrazoValido: boolean;
+  adminPlataforma: boolean;
+};
+
+export type VinculoResumo = { membroId: number; condominioId: number; condominioNome: string; perfil: PerfilCondominio };
+
+export type ContextoCondominio = {
+  clerkUserId: string;
+  email: string;
+  nome: string;
+  adminPlataforma: boolean;
+  vinculos: VinculoResumo[];
+  usuario: UsuarioCondominio | null;
 };
 
 // --- Dias úteis (segunda a sexta, sem calendário de feriados) ---
@@ -62,25 +84,18 @@ export function diasUteisRestantesAte(prazo: Date, agora: Date): number {
   return dias;
 }
 
-// --- Leitura pura do metadata (sem efeito colateral) — usada tanto pro
-// usuário logado quanto pra listar outros usuários em Manutenção de Condôminos ---
+export function ehPerfil(v: unknown): v is PerfilCondominio {
+  return typeof v === "string" && (PERFIS_CONDOMINIO as string[]).includes(v);
+}
 
+// Perfil gravado no Clerk pela versão antiga — usado só na importação.
 export function parsePerfilCondominio(metadata: Record<string, unknown>): PerfilCondominio {
   const v = metadata.perfilCondominio;
-  return v === "sindico" || v === "conselheiro" || v === "conselheiro_admin" ? v : "condomino";
+  return ehPerfil(v) ? v : "condomino";
 }
 
-export function parseUnidadeId(metadata: Record<string, unknown>): number | null {
-  const v = Number(metadata.unidadeCondominioId);
-  return Number.isInteger(v) && v > 0 ? v : null;
-}
-
-export function calcularPrazoConselheiroAdmin(metadata: Record<string, unknown>, agora: Date) {
-  const prazoBruto = metadata.conselheiroAdminPrazoAte;
-  const prazoISO = typeof prazoBruto === "string" ? prazoBruto : null;
-  if (!prazoISO) {
-    return { prazoISO: null as string | null, diasUteisRestantes: null as number | null, prazoValido: false };
-  }
+export function calcularPrazoConselheiroAdmin(prazoISO: string | null, agora: Date) {
+  if (!prazoISO) return { prazoISO: null as string | null, diasUteisRestantes: null as number | null, prazoValido: false };
   const prazoData = new Date(prazoISO);
   return {
     prazoISO,
@@ -89,54 +104,98 @@ export function calcularPrazoConselheiroAdmin(metadata: Record<string, unknown>,
   };
 }
 
-// --- Usuário logado ---
+function sqlAuth() {
+  return neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
+}
 
-export async function getUsuarioCondominio(): Promise<UsuarioCondominio | null> {
+// --- Usuário logado (memorizado por requisição) ---
+
+export const getContextoCondominio = cache(async (): Promise<ContextoCondominio | null> => {
   const user = await currentUser();
   if (!user) return null;
-
-  const metadata = (user.publicMetadata ?? {}) as Record<string, unknown>;
-  const perfil = parsePerfilCondominio(metadata);
   const email =
     user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress
     ?? user.emailAddresses[0]?.emailAddress
     ?? "";
   const nome = user.fullName || email || "Usuário";
-  const unidade = typeof metadata.unidadeCondominio === "string" ? metadata.unidadeCondominio : null;
-  const unidadeId = parseUnidadeId(metadata);
+  if (!email) return { clerkUserId: user.id, email, nome, adminPlataforma: false, vinculos: [], usuario: null };
 
-  const agora = new Date();
-  const { prazoISO, diasUteisRestantes, prazoValido } = calcularPrazoConselheiroAdmin(metadata, agora);
+  const sql = sqlAuth();
+  const [linhas, admins] = (await Promise.all([
+    sql`
+      SELECT m.id, m.condominio_id, c.nome AS condominio_nome, m.perfil, m.unidade_id, m.nome, m.clerk_user_id,
+             m.conselheiro_admin_prazo_ate, m.conselheiro_admin_avisado,
+             u.nome AS unidade_nome, t.nome AS torre_nome,
+             (SELECT count(*)::int FROM cond_torres x WHERE x.condominio_id = m.condominio_id AND x.ativo) AS torres
+      FROM cond_membros m
+      JOIN cond_condominios c ON c.id = m.condominio_id AND c.ativo
+      LEFT JOIN cond_unidades u ON u.id = m.unidade_id AND u.ativo
+      LEFT JOIN cond_torres t ON t.id = u.torre_id
+      WHERE lower(m.email) = lower(${email}) AND m.ativo
+      ORDER BY c.nome
+    `,
+    sql`SELECT 1 FROM cond_admins_plataforma WHERE lower(email) = lower(${email})`,
+  ])) as Record<string, any>[][];
 
-  // Dispara o aviso (e-mail + marca como avisado) quando o próprio
-  // conselheiro-admin entra no sistema dentro da janela de 7 dias úteis.
-  // Só acontece uma vez por ciclo de prazo — renovar o prazo zera o aviso.
-  if (perfil === "conselheiro_admin" && prazoValido && diasUteisRestantes !== null && diasUteisRestantes <= 7) {
-    const jaAvisado = metadata.conselheiroAdminAvisado === true;
-    if (!jaAvisado) {
-      try {
-        await enviarAvisoPrazoConselheiroAdmin(email, nome, diasUteisRestantes, new Date(prazoISO!));
-        const client = await clerkClient();
-        await client.users.updateUserMetadata(user.id, {
-          publicMetadata: { conselheiroAdminAvisado: true },
-        });
-      } catch (err) {
-        console.error("Falha ao notificar prazo de conselheiro-admin:", err);
-      }
+  const vinculos: VinculoResumo[] = linhas.map((l) => ({
+    membroId: Number(l.id), condominioId: Number(l.condominio_id), condominioNome: String(l.condominio_nome), perfil: l.perfil,
+  }));
+  const adminPlataforma = admins.length > 0;
+
+  const escolhido = Number((await cookies()).get(COOKIE_CONDOMINIO)?.value);
+  const linha = linhas.find((l) => Number(l.condominio_id) === escolhido) ?? linhas[0];
+  if (!linha) return { clerkUserId: user.id, email, nome, adminPlataforma, vinculos, usuario: null };
+
+  // Mantém nome e id do Clerk em dia no vínculo (para listas e e-mails).
+  if (linha.nome !== nome || linha.clerk_user_id !== user.id) {
+    await sql`UPDATE cond_membros SET nome = ${nome}, clerk_user_id = ${user.id} WHERE id = ${linha.id}`.catch(() => {});
+  }
+
+  const perfil: PerfilCondominio = ehPerfil(linha.perfil) ? linha.perfil : "condomino";
+  const prazoISO = linha.conselheiro_admin_prazo_ate ? new Date(linha.conselheiro_admin_prazo_ate).toISOString() : null;
+  const { diasUteisRestantes, prazoValido } = calcularPrazoConselheiroAdmin(prazoISO, new Date());
+
+  // Aviso (e-mail único por ciclo) quando o prazo do conselheiro-admin está
+  // a 7 dias úteis ou menos.
+  if (perfil === "conselheiro_admin" && prazoValido && diasUteisRestantes !== null && diasUteisRestantes <= 7 && !linha.conselheiro_admin_avisado) {
+    try {
+      await enviarAvisoPrazoConselheiroAdmin(email, nome, diasUteisRestantes, new Date(prazoISO!));
+      await sql`UPDATE cond_membros SET conselheiro_admin_avisado = true WHERE id = ${linha.id}`;
+    } catch (err) {
+      console.error("Falha ao notificar prazo de conselheiro-admin:", err);
     }
   }
 
+  const unidade = linha.unidade_nome ? rotuloUnidade(linha.torre_nome, linha.unidade_nome, Number(linha.torres) > 1) : null;
+
   return {
-    id: user.id,
+    clerkUserId: user.id,
     email,
     nome,
-    perfil,
-    unidade,
-    unidadeId,
-    conselheiroAdminPrazoAte: prazoISO,
-    diasUteisRestantes,
-    conselheiroAdminPrazoValido: prazoValido,
+    adminPlataforma,
+    vinculos,
+    usuario: {
+      id: String(linha.id),
+      clerkUserId: user.id,
+      email,
+      nome,
+      perfil,
+      condominioId: Number(linha.condominio_id),
+      condominioNome: String(linha.condominio_nome),
+      unidade,
+      unidadeId: linha.unidade_nome ? Number(linha.unidade_id) : null,
+      conselheiroAdminPrazoAte: prazoISO,
+      diasUteisRestantes,
+      conselheiroAdminPrazoValido: prazoValido,
+      adminPlataforma,
+    },
   };
+});
+
+// Usuário no condomínio em que está trabalhando; null se não estiver logado
+// ou não tiver vínculo ativo com nenhum condomínio.
+export async function getUsuarioCondominio(): Promise<UsuarioCondominio | null> {
+  return (await getContextoCondominio())?.usuario ?? null;
 }
 
 // Edita (movimentar chamado, cadastros, configurações, avisos, reservas
@@ -152,8 +211,8 @@ export function podeEscreverNotaInterna(perfil: PerfilCondominio): boolean {
   return perfil === "sindico" || perfil === "conselheiro";
 }
 
-// Enxerga as telas administrativas (relatórios, todos os chamados, lista de
-// condôminos) — síndico e conselheiro editam; conselheiro-admin só visualiza.
+// Enxerga as telas administrativas (resumo, todos os chamados, lista de
+// condôminos) — o síndico edita; conselheiro e conselheiro-admin só veem.
 export function podeVisualizarAdmin(perfil: PerfilCondominio): boolean {
   return perfil === "sindico" || perfil === "conselheiro" || perfil === "conselheiro_admin";
 }

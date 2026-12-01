@@ -30,7 +30,7 @@ export async function GET(
       SELECT a.id, a.arquivo_url, a.tipo_anexo, a.enviado_por_email, c.global, c.aberto_por_email
       FROM anexos a
       JOIN chamados c ON c.id = a.chamado_id
-      WHERE a.id = ${anexoId} AND a.chamado_id = ${id}
+      WHERE a.id = ${anexoId} AND a.chamado_id = ${id} AND c.condominio_id = ${usuario.condominioId}
     `;
     if (rows.length === 0) {
       return NextResponse.json({ error: "Anexo não encontrado." }, { status: 404 });
@@ -45,7 +45,7 @@ export async function GET(
     // Mesma regra da listagem: em chamado global de outra pessoa, só os
     // anexos do próprio usuário ou da administração.
     if (emVisaoRestrita(usuario, anexo) && anexo.enviado_por_email !== usuario.email) {
-      const administracao = await emailsDaAdministracao([anexo.enviado_por_email]);
+      const administracao = await emailsDaAdministracao(usuario.condominioId, [anexo.enviado_por_email]);
       if (!administracao.has(anexo.enviado_por_email)) {
         return NextResponse.json({ error: "Você não tem acesso a este anexo." }, { status: 403 });
       }

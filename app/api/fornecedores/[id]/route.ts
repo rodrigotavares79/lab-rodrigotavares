@@ -40,7 +40,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
         ativo             = COALESCE(${ativo}::boolean, ativo),
         atualizado_em     = now(),
         atualizado_por    = ${usuario.email}
-      WHERE id = ${id}
+      WHERE id = ${id} AND condominio_id = ${usuario.condominioId}
       RETURNING id, nome_fantasia, cnpj, categoria_servico, nome_contato, email, telefone, ativo, criado_em
     `;
     if (rows.length === 0) {

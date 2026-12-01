@@ -101,8 +101,8 @@ com as regras padrão). Demonstração opcional:
 Tela `/condominio/avisos`: todos leem; síndico e conselheiro publicam, editam,
 fixam (um por vez), arquivam e reativam. "Exibir até" tira avisos
 temporários do Início sozinho. Opcionalmente, o aviso vai por e-mail a cada
-morador (mensagens individuais pela API de lote do Resend; só usuários com
-perfil ou unidade do condomínio no Clerk). Banco:
+morador (mensagens individuais pela API de lote do Resend; só membros ativos
+do condomínio). Banco:
 `db/migrations/0044_condominio_avisos.sql`. Regras em
 `lib/condominioAvisos.ts` (testes em `tests/condominioAvisos.test.mts`).
 
@@ -126,25 +126,38 @@ abrem pela rota `/api/chamados/[id]/anexos/[anexoId]`, que confere a
 permissão a cada acesso. Anexos antigos (store público) são migrados na
 primeira abertura ou em lote pelo síndico via `POST /api/condominio-anexos/migrar`.
 
-Não existe uma tabela própria de usuários — papel e unidade de cada pessoa
-ficam no Clerk (Dashboard > Users > selecionar o usuário > Metadata > Public),
-como um JSON:
+### Vários condomínios (dez/2026)
 
-```json
-{
-  "perfilCondominio": "sindico",
-  "unidadeCondominio": "Bloco 2, Apto 304"
-}
-```
+O sistema atende vários condomínios. Cada pessoa precisa de um **vínculo** em
+`cond_membros` (condomínio, e-mail, perfil, unidade) — o login continua no
+Clerk, mas sem vínculo ativo a pessoa não entra no condomínio (antes qualquer
+usuário do Lab entrava como condômino). Quem tem mais de um vínculo troca de
+condomínio pelo seletor no menu (cookie `condominio_ativo`, sempre conferido
+contra os vínculos). Todas as consultas filtram por `condominio_id`.
 
-`perfilCondominio` aceita `"sindico"`, `"conselheiro"`, `"conselheiro_admin"`
-ou `"condomino"`. Sem esse campo definido, o usuário é tratado como condômino
-(perfil menos privilegiado). Só o **síndico** edita: movimenta chamados,
-mantém cadastros, configurações, avisos e reservas de terceiros, e gerencia
-condôminos. O **conselheiro** vê todos os chamados e as telas da
-administração, mas não altera nada; pode escrever mensagens nos chamados,
-inclusive nota interna para o síndico (dez/2026). O condômino só vê os
-chamados que abriu, mais os marcados como "visível a todos".
+- **Plataforma** (`/condominio-plataforma`): só administradores da plataforma
+  (`cond_admins_plataforma`) criam condomínios, indicando o e-mail do síndico
+  (que recebe convite do Clerk se ainda não tiver conta), renomeiam e
+  desativam. "Importar usuários atuais" copia para `cond_membros` os perfis
+  antigos gravados no metadata do Clerk.
+- **Condôminos**: o síndico cadastra pelo e-mail (convite automático se a
+  pessoa ainda não tem conta), muda perfil/unidade e remove do condomínio —
+  remover só desativa o vínculo; a conta no Clerk continua (pode ser usada em
+  outro condomínio ou no sistema de riscos).
+- `scripts/seed-condominos.js` ainda grava no metadata do Clerk: depois de
+  rodá-lo, use "Importar usuários atuais" na Plataforma.
+
+Banco: `db/migrations/0045_condominio_multicondominio.sql` (cria as tabelas,
+cadastra o administrador e o síndico do condomínio atual). Os seeds de
+demonstração só mexem no primeiro condomínio.
+
+Perfis: `sindico`, `conselheiro`, `conselheiro_admin` ou `condomino`. Só o
+**síndico** edita: movimenta chamados, mantém cadastros, configurações,
+avisos e reservas de terceiros, e gerencia condôminos. O **conselheiro** vê
+todos os chamados e as telas da administração, mas não altera nada; pode
+escrever mensagens nos chamados, inclusive nota interna para o síndico
+(dez/2026). O condômino só vê os chamados que abriu, mais os marcados como
+"visível a todos".
 
 ### Sucessão de síndico (conselheiro-admin)
 
@@ -156,15 +169,15 @@ síndico (fim de mandato, por exemplo), o fluxo é:
 
 1. O síndico elege um condômino como **conselheiro-admin** (editando o
    perfil dele em Manutenção de Condôminos). Isso abre um prazo de **30 dias
-   úteis**, gravado em `conselheiroAdminPrazoAte`.
+   úteis**, gravado em `cond_membros.conselheiro_admin_prazo_ate`.
 2. Dentro do prazo, o conselheiro-admin tem as funções de condômino, mais o
    poder exclusivo de cadastrar o novo síndico (`POST
    /api/condominio-cadastrar-sindico`). Em tudo mais que é exclusivo de
    síndico (dashboard, todos os chamados, lista de condôminos), ele só
    visualiza — não edita.
 3. Ao cadastrar o novo síndico, ele escolhe o que acontece com o síndico
-   atual: rebaixar para Conselheiro, rebaixar para Condômino, ou Inativar
-   (bane o acesso via Clerk — para o caso de síndico profissional,
+   atual: rebaixar para Conselheiro, rebaixar para Condômino, ou Remover do
+   condomínio (desativa só o vínculo — para o caso de síndico profissional,
    não-morador). Essa decisão não é automática, depende da assembleia.
 4. Depois disso, o novo síndico decide se mantém ou remove o conselheiro-admin
    (edição normal de perfil).
@@ -178,10 +191,6 @@ de `RESEND_API_KEY` configurada; sem ela, só o aviso em tela funciona). Se o
 prazo vencer sem renovação, o usuário continua marcado como conselheiro-admin
 (histórico), mas a ação de cadastrar síndico fica bloqueada até alguém
 renovar.
-
-Upload de anexo (foto/vídeo do chamado) ainda não está implementado — a
-tabela `anexos` já existe no schema, mas falta decidir e configurar onde
-os arquivos ficam armazenados (ex.: Vercel Blob) antes de ligar essa tela.
 
 ## Deploy
 

@@ -75,6 +75,7 @@ function LinhaUsuario({
   const [unidade, setUnidade] = useState(() => unidadeInicial(usuario, unidades));
   const [salvando, setSalvando] = useState(false);
   const [renovando, setRenovando] = useState(false);
+  const [confirmarRemocao, setConfirmarRemocao] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   async function salvar() {
@@ -92,6 +93,27 @@ function LinhaUsuario({
       onAtualizado();
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao salvar.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  // Remove a pessoa só deste condomínio (a conta no Lab continua).
+  async function remover() {
+    setSalvando(true);
+    setErro(null);
+    try {
+      const res = await fetch(`/api/condominio-usuarios/${usuario.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ remover: true }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || "Falha ao remover.");
+      onAtualizado();
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Erro ao remover.");
+      setConfirmarRemocao(false);
     } finally {
       setSalvando(false);
     }
@@ -142,6 +164,27 @@ function LinhaUsuario({
               Editar
             </button>
           )}
+          {podeEditar && !souEu && usuario.perfil !== "sindico" && (
+            confirmarRemocao ? (
+              <span style={{ fontSize: "0.8rem" }}>
+                Remover do condomínio?{" "}
+                <button type="button" onClick={remover} disabled={salvando}
+                  style={{ background: "none", border: "none", color: "var(--danger)", cursor: "pointer", fontSize: "0.8rem", fontWeight: 600 }}>
+                  Sim
+                </button>
+                <button type="button" onClick={() => setConfirmarRemocao(false)}
+                  style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "0.8rem" }}>
+                  Não
+                </button>
+              </span>
+            ) : (
+              <button type="button" onClick={() => setConfirmarRemocao(true)}
+                style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "0.8rem", fontWeight: 600 }}>
+                Remover
+              </button>
+            )
+          )}
+          {erro && !editando && <span className="text-muted" style={{ fontSize: "0.78rem", color: "var(--danger)" }}>{erro}</span>}
           {mostrarPrazo && podeRenovarEste && (
             <button
               type="button"
@@ -270,7 +313,7 @@ function PainelCadastrarSindico({
               <select id="destino" value={destino} onChange={(e) => setDestino(e.target.value as typeof destino)}>
                 <option value="conselheiro">Rebaixar para Conselheiro</option>
                 <option value="condomino">Rebaixar para Condômino</option>
-                <option value="inativo">Inativar (síndico profissional, não-morador)</option>
+                <option value="inativo">Remover do condomínio (síndico profissional, não-morador)</option>
               </select>
             </div>
           )}
@@ -314,7 +357,7 @@ export default function ManutencaoDeCondominos() {
   const [unidadeConvite, setUnidadeConvite] = useState("");
   const [unidades, setUnidades] = useState<OpcaoUnidade[]>([]);
   const [enviando, setEnviando] = useState(false);
-  const [enviado, setEnviado] = useState(false);
+  const [enviado, setEnviado] = useState<string | null>(null);
   const [erroConvite, setErroConvite] = useState<string | null>(null);
 
   function carregarUsuarios() {
@@ -344,7 +387,7 @@ export default function ManutencaoDeCondominos() {
     e.preventDefault();
     setEnviando(true);
     setErroConvite(null);
-    setEnviado(false);
+    setEnviado(null);
     try {
       const res = await fetch("/api/condominio-usuarios", {
         method: "POST",
@@ -353,7 +396,9 @@ export default function ManutencaoDeCondominos() {
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "Falha ao convidar.");
-      setEnviado(true);
+      setEnviado(body.convite === "ja_tem_conta"
+        ? `${email} já tem conta no Lab e passa a ver este condomínio no próximo acesso.`
+        : `Convite enviado para ${email}. A pessoa recebe um e-mail para criar a conta.`);
       setEmail("");
       setUnidadeConvite("");
       setPerfilConvite("condomino");
@@ -449,8 +494,8 @@ export default function ManutencaoDeCondominos() {
                 <div className="success-banner">
                   <span className="success-icon">✓</span>
                   <span className="success-text">
-                    <strong>Convite enviado.</strong>
-                    <span>A pessoa recebe um e-mail do Clerk pra criar a conta.</span>
+                    <strong>Pessoa adicionada ao condomínio.</strong>
+                    <span>{enviado}</span>
                   </span>
                 </div>
               )}

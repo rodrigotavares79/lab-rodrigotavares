@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clerkClient } from "@clerk/nextjs/server";
-import { getUsuarioCondominio, podeCadastrarSindico, parsePerfilCondominio } from "@/lib/condominioAuth";
+import { getUsuarioCondominio, podeCadastrarSindico } from "@/lib/condominioAuth";
+import { conectar } from "@/lib/condominioDados";
 
 export const dynamic = "force-dynamic";
 
@@ -8,68 +8,46 @@ const DESTINOS_VALIDOS = ["conselheiro", "condomino", "inativo"] as const;
 type Destino = (typeof DESTINOS_VALIDOS)[number];
 
 // Ação exclusiva do conselheiro-admin, dentro do prazo de 30 dias úteis:
-// promove um condômino a síndico e decide o que fazer com o síndico atual
-// (rebaixar pra conselheiro/condômino, ou inativar — caso de síndico
-// profissional que não é morador). O destino é decidido aqui, não é uma
-// regra fixa do sistema: depende da assembleia.
+// promove alguém do condomínio a síndico e decide o que fazer com o síndico
+// atual (rebaixar para conselheiro/condômino, ou inativar — caso de síndico
+// profissional que não é morador). "Inativar" remove só o vínculo com este
+// condomínio; a conta no Lab continua (antes, o usuário era bloqueado no
+// Clerk inteiro). Tudo numa transação.
 export async function POST(request: NextRequest) {
   try {
     const usuario = await getUsuarioCondominio();
     if (!usuario || !podeCadastrarSindico(usuario)) {
-      return NextResponse.json(
-        { error: "Só o conselheiro-admin, dentro do prazo, pode cadastrar um novo síndico." },
-        { status: 403 }
-      );
+      return NextResponse.json({ error: "Só o conselheiro-admin, dentro do prazo, pode cadastrar um novo síndico." }, { status: 403 });
     }
-
-    const { novoSindicoUserId, destinoSindicoAtual } = await request.json();
-    if (!novoSindicoUserId || typeof novoSindicoUserId !== "string") {
-      return NextResponse.json({ error: "Selecione o condômino que vai virar síndico." }, { status: 400 });
-    }
+    const { novoSindicoUserId, destinoSindicoAtual } = (await request.json()) ?? {};
+    const novoId = Number(novoSindicoUserId);
+    if (!Number.isInteger(novoId)) return NextResponse.json({ error: "Selecione quem vai virar síndico." }, { status: 400 });
     if (destinoSindicoAtual && !DESTINOS_VALIDOS.includes(destinoSindicoAtual)) {
-      return NextResponse.json(
-        { error: `Destino inválido para o síndico atual. Use um de: ${DESTINOS_VALIDOS.join(", ")}.` },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: `Destino inválido para o síndico atual. Use um de: ${DESTINOS_VALIDOS.join(", ")}.` }, { status: 400 });
     }
+    const destino: Destino = destinoSindicoAtual || "condomino";
+    const sql = conectar();
+    const cid = usuario.condominioId;
 
-    const client = await clerkClient();
-    const { data: clerkUsers } = await client.users.getUserList({ limit: 200 });
+    const novo = (await sql`
+      SELECT id, perfil FROM cond_membros WHERE id = ${novoId} AND condominio_id = ${cid} AND ativo
+    `) as Record<string, any>[];
+    if (novo.length === 0) return NextResponse.json({ error: "Pessoa não encontrada neste condomínio." }, { status: 404 });
+    if (novo[0].perfil === "sindico") return NextResponse.json({ error: "Esta pessoa já é o síndico." }, { status: 400 });
 
-    const novoSindico = clerkUsers.find((u) => u.id === novoSindicoUserId);
-    if (!novoSindico) {
-      return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
-    }
-    if (parsePerfilCondominio((novoSindico.publicMetadata ?? {}) as Record<string, unknown>) === "sindico") {
-      return NextResponse.json({ error: "Este usuário já é o síndico." }, { status: 400 });
-    }
-
-    const sindicoAtual = clerkUsers.find(
-      (u) => parsePerfilCondominio((u.publicMetadata ?? {}) as Record<string, unknown>) === "sindico"
-    );
-
-    if (sindicoAtual) {
-      const destino: Destino = destinoSindicoAtual || "condomino";
-      if (destino === "inativo") {
-        await client.users.banUser(sindicoAtual.id);
-        await client.users.updateUserMetadata(sindicoAtual.id, {
-          publicMetadata: { perfilCondominio: "condomino" },
-        });
-      } else {
-        await client.users.updateUserMetadata(sindicoAtual.id, {
-          publicMetadata: { perfilCondominio: destino },
-        });
-      }
-    }
-
-    await client.users.updateUserMetadata(novoSindicoUserId, {
-      publicMetadata: { perfilCondominio: "sindico" },
-    });
-
+    await sql.transaction([
+      destino === "inativo"
+        ? sql`UPDATE cond_membros SET ativo = false, perfil = 'condomino', atualizado_em = now(), atualizado_por = ${usuario.email}
+              WHERE condominio_id = ${cid} AND ativo AND perfil = 'sindico'`
+        : sql`UPDATE cond_membros SET perfil = ${destino}, atualizado_em = now(), atualizado_por = ${usuario.email}
+              WHERE condominio_id = ${cid} AND ativo AND perfil = 'sindico'`,
+      sql`UPDATE cond_membros SET perfil = 'sindico', conselheiro_admin_prazo_ate = NULL, conselheiro_admin_avisado = false,
+                 atualizado_em = now(), atualizado_por = ${usuario.email}
+          WHERE id = ${novoId}`,
+    ]);
     return NextResponse.json({ ok: true });
-  } catch (err: any) {
+  } catch (err) {
     console.error(err);
-    const mensagem = err?.errors?.[0]?.longMessage || "Erro ao cadastrar o novo síndico.";
-    return NextResponse.json({ error: mensagem }, { status: 500 });
+    return NextResponse.json({ error: "Erro ao cadastrar o novo síndico." }, { status: 500 });
   }
 }

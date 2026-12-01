@@ -1,80 +1,70 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clerkClient } from "@clerk/nextjs/server";
-import {
-  getUsuarioCondominio,
-  podeGerirChamados,
-  parsePerfilCondominio,
-  adicionarDiasUteis,
-  type PerfilCondominio,
-} from "@/lib/condominioAuth";
-import { metadataDaUnidade } from "@/lib/condominioDados";
+import { getUsuarioCondominio, podeGerirChamados, ehPerfil, adicionarDiasUteis } from "@/lib/condominioAuth";
+import { conectar, validarUnidadeInformada } from "@/lib/condominioDados";
+import { ehViolacaoUnica } from "@/lib/condominioMembros";
 
 export const dynamic = "force-dynamic";
 
-const PERFIS_VALIDOS: PerfilCondominio[] = ["sindico", "conselheiro", "conselheiro_admin", "condomino"];
-
-// Edita perfil/unidade de um condômino já existente. Conselheiro-Admin não
-// edita ninguém (nem a si mesmo) por aqui — só visualiza; a única ação dele
-// é a rota dedicada de cadastrar síndico, e renovar seu próprio prazo.
+// Edita o perfil/unidade de uma pessoa no condomínio, ou a remove
+// ({ remover: true }) — remover desativa só o vínculo com este condomínio;
+// a conta no Lab e os outros condomínios dela continuam.
 export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+  const { id } = await props.params;
+  if (!/^\d+$/.test(id ?? "")) return NextResponse.json({ error: "Usuário inválido." }, { status: 400 });
   try {
     const usuario = await getUsuarioCondominio();
     if (!usuario || !podeGerirChamados(usuario.perfil)) {
       return NextResponse.json({ error: "Só o síndico altera o perfil de um condômino." }, { status: 403 });
     }
+    const body = (await request.json()) ?? {};
+    const sql = conectar();
+    const alvoRows = (await sql`
+      SELECT id, perfil FROM cond_membros WHERE id = ${Number(id)} AND condominio_id = ${usuario.condominioId} AND ativo
+    `) as Record<string, any>[];
+    if (alvoRows.length === 0) return NextResponse.json({ error: "Pessoa não encontrada neste condomínio." }, { status: 404 });
+    const alvo = alvoRows[0];
 
-    const { id } = params;
-    const { perfil, unidadeId } = await request.json();
-    if (!PERFIS_VALIDOS.includes(perfil)) {
-      return NextResponse.json({ error: `Perfil inválido. Use um de: ${PERFIS_VALIDOS.join(", ")}.` }, { status: 400 });
+    if (body.remover === true) {
+      if (String(alvo.id) === usuario.id) return NextResponse.json({ error: "Você não pode remover a si mesmo." }, { status: 400 });
+      if (alvo.perfil === "sindico") return NextResponse.json({ error: "O síndico não pode ser removido; use a troca de síndico." }, { status: 400 });
+      await sql`UPDATE cond_membros SET ativo = false, atualizado_em = now(), atualizado_por = ${usuario.email} WHERE id = ${alvo.id}`;
+      return NextResponse.json({ ok: true });
     }
 
-    const client = await clerkClient();
-    const alvo = await client.users.getUser(id);
-    const metadataAtual = (alvo.publicMetadata ?? {}) as Record<string, unknown>;
-    const perfilAnterior = parsePerfilCondominio(metadataAtual);
+    const { perfil, unidadeId } = body;
+    if (!ehPerfil(perfil)) return NextResponse.json({ error: "Perfil inválido." }, { status: 400 });
+    if (String(alvo.id) === usuario.id && perfil !== "sindico") {
+      return NextResponse.json({ error: "Para deixar de ser síndico, use a troca de síndico." }, { status: 400 });
+    }
+    const unidade = await validarUnidadeInformada(sql, usuario.condominioId, unidadeId);
+    if (!unidade.ok) return NextResponse.json({ error: unidade.erro }, { status: 400 });
 
-    if ((perfil === "sindico" || perfil === "conselheiro_admin") && perfilAnterior !== perfil) {
-      const { data: clerkUsers } = await client.users.getUserList({ limit: 200 });
-      const jaExiste = clerkUsers.some(
-        (u) => u.id !== id && parsePerfilCondominio((u.publicMetadata ?? {}) as Record<string, unknown>) === perfil
-      );
-      if (jaExiste) {
-        const mensagem =
-          perfil === "sindico"
-            ? "Já existe um síndico cadastrado. Para trocar, cadastre um conselheiro-admin e use a ação \"Cadastrar Síndico\"."
-            : "Já existe um conselheiro-admin ativo. Renove o prazo dele em vez de eleger outro.";
-        return NextResponse.json({ error: mensagem }, { status: 409 });
+    // Eleição de conselheiro-admin abre prazo novo; sair do papel limpa o prazo.
+    const virouConsAdmin = perfil === "conselheiro_admin" && alvo.perfil !== "conselheiro_admin";
+    const saiuConsAdmin = perfil !== "conselheiro_admin" && alvo.perfil === "conselheiro_admin";
+    const prazo = virouConsAdmin ? adicionarDiasUteis(new Date(), 30).toISOString() : null;
+    try {
+      await sql`
+        UPDATE cond_membros SET
+          perfil = ${perfil}, unidade_id = ${unidade.unidade?.id ?? null},
+          conselheiro_admin_prazo_ate = CASE WHEN ${virouConsAdmin}::boolean THEN ${prazo}::timestamptz
+                                             WHEN ${saiuConsAdmin}::boolean THEN NULL ELSE conselheiro_admin_prazo_ate END,
+          conselheiro_admin_avisado = CASE WHEN ${virouConsAdmin || saiuConsAdmin}::boolean THEN false ELSE conselheiro_admin_avisado END,
+          atualizado_em = now(), atualizado_por = ${usuario.email}
+        WHERE id = ${alvo.id}
+      `;
+    } catch (err) {
+      if (ehViolacaoUnica(err, "uq_cond_membros_sindico")) {
+        return NextResponse.json({ error: "Já existe um síndico neste condomínio. Para trocar, use a ação \"Cadastrar Síndico\" do conselheiro-admin." }, { status: 409 });
       }
+      if (ehViolacaoUnica(err, "uq_cond_membros_cons_admin")) {
+        return NextResponse.json({ error: "Já existe um conselheiro-admin ativo. Renove o prazo dele em vez de eleger outro." }, { status: 409 });
+      }
+      throw err;
     }
-
-    const unidade = await metadataDaUnidade(unidadeId);
-    if (!unidade.ok) {
-      return NextResponse.json({ error: unidade.erro }, { status: 400 });
-    }
-
-    const publicMetadata: Record<string, unknown> = {
-      perfilCondominio: perfil,
-      ...unidade.metadata,
-    };
-
-    if (perfil === "conselheiro_admin" && perfilAnterior !== "conselheiro_admin") {
-      // Nova eleição — abre um prazo novo de 30 dias úteis.
-      publicMetadata.conselheiroAdminPrazoAte = adicionarDiasUteis(new Date(), 30).toISOString();
-      publicMetadata.conselheiroAdminAvisado = false;
-    } else if (perfil !== "conselheiro_admin" && perfilAnterior === "conselheiro_admin") {
-      // Saiu do papel — limpa o prazo, não deixa rastro de um ciclo antigo.
-      publicMetadata.conselheiroAdminPrazoAte = null;
-      publicMetadata.conselheiroAdminAvisado = false;
-    }
-
-    await client.users.updateUserMetadata(id, { publicMetadata });
-
     return NextResponse.json({ ok: true });
-  } catch (err: any) {
+  } catch (err) {
     console.error(err);
-    const mensagem = err?.errors?.[0]?.longMessage || "Erro ao atualizar o usuário.";
-    return NextResponse.json({ error: mensagem }, { status: 500 });
+    return NextResponse.json({ error: "Erro ao atualizar o usuário." }, { status: 500 });
   }
 }

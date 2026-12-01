@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { SignOutButton } from "@clerk/nextjs";
 import s from "@/app/condominio/condominio.module.css";
 import { NOME_CONDOMINIO } from "@/lib/condominioFonts";
@@ -13,7 +14,30 @@ type Props = {
   gerente: boolean;
   chamadosAbertos: number;
   naoLidas: number;
+  condominioId?: number;
+  vinculos?: { condominioId: number; nome: string }[];
+  adminPlataforma?: boolean;
 };
+
+// Troca o condomínio de trabalho (quem participa de mais de um).
+function TrocaCondominio({ atual, vinculos }: { atual: number; vinculos: { condominioId: number; nome: string }[] }) {
+  const [trocando, setTrocando] = useState(false);
+  async function trocar(id: number) {
+    if (id === atual) return;
+    setTrocando(true);
+    const res = await fetch("/api/condominio-ativo", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ condominioId: id }),
+    });
+    if (res.ok) window.location.href = "/condominio";
+    else setTrocando(false);
+  }
+  return (
+    <select className={s.trocaCondominio} value={atual} disabled={trocando}
+      onChange={(e) => trocar(Number(e.target.value))} aria-label="Trocar de condomínio">
+      {vinculos.map((v) => <option key={v.condominioId} value={v.condominioId}>{v.nome}</option>)}
+    </select>
+  );
+}
 
 type Item = { rotulo: string; href: string; badge?: number; dica?: string; destaque?: boolean };
 
@@ -27,7 +51,10 @@ function iniciais(nome: string) {
 
 // Menu enxuto: o morador vê só Início, Chamados, Reservas e Avisos (abrir chamado é o botão
 // em destaque nessas duas telas). A administração ganha um grupo próprio.
-export default function CondominioSidebar({ nomeCondominio = NOME_CONDOMINIO, nome, unidade, gerente, chamadosAbertos, naoLidas }: Props) {
+export default function CondominioSidebar({
+  nomeCondominio = NOME_CONDOMINIO, nome, unidade, gerente, chamadosAbertos, naoLidas,
+  condominioId, vinculos = [], adminPlataforma = false,
+}: Props) {
   const pathname = usePathname();
 
   const principais: Item[] = [
@@ -90,6 +117,8 @@ export default function CondominioSidebar({ nomeCondominio = NOME_CONDOMINIO, no
         </span>
       </Link>
 
+      {condominioId && vinculos.length > 1 && <TrocaCondominio atual={condominioId} vinculos={vinculos} />}
+
       <nav className={s.menu} aria-label="Navegação do condomínio">
         {principais.map(render)}
         {gerente && (
@@ -113,6 +142,7 @@ export default function CondominioSidebar({ nomeCondominio = NOME_CONDOMINIO, no
             <button type="button" className={s.sair}>Sair</button>
           </SignOutButton>
           <a href="/condominio/privacidade" className={s.privacidade}>Privacidade</a>
+          {adminPlataforma && <a href="/condominio-plataforma" className={s.privacidade}>Plataforma</a>}
           {gerente && <a href="/" className={s.privacidade}>Lab</a>}
         </span>
       </div>

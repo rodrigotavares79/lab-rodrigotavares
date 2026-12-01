@@ -20,7 +20,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     if (!entrada.ok) return NextResponse.json({ error: entrada.erro }, { status: 400 });
     const a = entrada.area;
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
     let rows: Record<string, any>[];
     try {
       rows = (await sql`

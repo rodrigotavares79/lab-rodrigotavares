@@ -24,7 +24,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
 
     const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
 
-    const chamadoRows = await sql`SELECT global, aberto_por_email FROM chamados WHERE id = ${id}`;
+    const chamadoRows = await sql`SELECT global, aberto_por_email FROM chamados WHERE id = ${id} AND condominio_id = ${usuario.condominioId}`;
     if (chamadoRows.length === 0) {
       return NextResponse.json({ error: "Chamado não encontrado." }, { status: 404 });
     }
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     // mesmo enviou ou que a administração enviou — fotos de outros moradores
     // (que podem mostrar o interior de um apartamento) ficam ocultas.
     const restrita = emVisaoRestrita(usuario, chamado);
-    const administracao = restrita ? await emailsDaAdministracao(rows.map((a) => a.enviado_por_email)) : new Set<string>();
+    const administracao = restrita ? await emailsDaAdministracao(usuario.condominioId, rows.map((a) => a.enviado_por_email)) : new Set<string>();
     const anexos = rows
       .filter((a) => !restrita || a.enviado_por_email === usuario.email || administracao.has(a.enviado_por_email))
       .map(({ enviado_por_email, ...a }) => ({
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
 
     const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
 
-    const chamadoRows = await sql`SELECT global, aberto_por_email FROM chamados WHERE id = ${id}`;
+    const chamadoRows = await sql`SELECT global, aberto_por_email FROM chamados WHERE id = ${id} AND condominio_id = ${usuario.condominioId}`;
     if (chamadoRows.length === 0) {
       return NextResponse.json({ error: "Chamado não encontrado." }, { status: 404 });
     }

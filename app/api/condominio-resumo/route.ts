@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     const mesInicio = `${mes}-01`;
 
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
     const cid = condominio.id;
 
     // Data de conclusão/cancelamento = última movimentação para o status.

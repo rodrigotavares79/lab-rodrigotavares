@@ -32,7 +32,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ recu
     }
     const body = (await request.json()) ?? {};
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
 
     if ((recurso as Recurso) === "categorias" || (recurso as Recurso) === "torres") {
       const campo = recurso === "categorias" ? "Categoria" : "Torre/bloco";

@@ -16,7 +16,7 @@ export async function GET() {
       return NextResponse.json({ error: "Acesso restrito à administração." }, { status: 403 });
     }
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
     const [areas, salarioMinimo] = await Promise.all([
       listarAreas(sql, condominio.id, true),
       getSalarioMinimo(sql, condominio.id),
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     if (!entrada.ok) return NextResponse.json({ error: entrada.erro }, { status: 400 });
     const a = entrada.area;
     const sql = conectar();
-    const condominio = await getCondominioAtual(sql);
+    const condominio = await getCondominioAtual(sql, usuario.condominioId);
     try {
       const rows = (await sql`
         INSERT INTO cond_areas (
