@@ -38,8 +38,10 @@ type Dados = {
 
 const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
+// "Dezembro de 2026" (só a primeira letra em maiúscula).
 function nomeDoMes(mes: string) {
-  return new Date(`${mes}-01T12:00:00Z`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+  const t = new Date(`${mes}-01T12:00:00Z`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 function mesSeguinte(mes: string, n: number) {
