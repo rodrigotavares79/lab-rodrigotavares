@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { neon } from "@neondatabase/serverless";
 import { getUsuarioCondominio } from "@/lib/condominioAuth";
+import { estaEncerrado } from "@/lib/condominioRegras";
 import QuadroMensagens, { type Comunicado } from "@/components/condominio/QuadroMensagens";
 import s from "./condominio.module.css";
 
@@ -9,11 +10,9 @@ export const dynamic = "force-dynamic";
 
 type ChamadoResumo = { id: number; titulo: string; status: string; criado_em: string };
 
-const ENCERRADOS = ["Resolvido", "Cancelado"];
-
 function corStatus(status: string) {
-  if (status === "Novo" || status === "Reaberto") return "#C8102E";
-  if (ENCERRADOS.includes(status)) return "#6B7080";
+  if (status === "Aberto") return "#C8102E";
+  if (estaEncerrado(status)) return "#6B7080";
   return "#1B2F6B";
 }
 
@@ -41,7 +40,7 @@ export default async function Condominio() {
       SELECT id, titulo, status, criado_em
       FROM chamados
       WHERE aberto_por_email = ${usuario.email}
-      ORDER BY (status IN ('Resolvido','Cancelado')), criado_em DESC
+      ORDER BY (status IN ('Concluído','Cancelado')), criado_em DESC
       LIMIT 4
     ` as unknown as Promise<ChamadoResumo[]>,
   ]);

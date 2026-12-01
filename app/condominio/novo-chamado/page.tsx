@@ -1,91 +1,49 @@
 "use client";
 
-import { useState, useEffect, useMemo, FormEvent } from "react";
+import { useState, useEffect, FormEvent } from "react";
+import Link from "next/link";
 import Footer from "@/components/Footer";
-import { rotuloSla } from "@/lib/condominioSla";
+import cs from "../condominio.module.css";
+import { descreverPrazo, PRAZOS_PADRAO, type ConfigPrazos, type Urgencia } from "@/lib/condominioRegras";
 
-type Servico = {
-  id: number;
-  nome: string;
-  categoria: string | null;
-  urgencia: string | null;
-  tipo: string | null;
-  sla_horas: number;
-};
-
-// Uma linha densa por serviço. A urgência não aparece aqui de propósito —
-// só depois que o chamado é aberto (ver Chamados / detalhe do chamado).
-function ServicoLinha({
-  servico,
-  selecionado,
-  onSelecionar,
-}: {
-  servico: Servico;
-  selecionado: boolean;
-  onSelecionar: () => void;
-}) {
-  return (
-    <label className={`servico-linha${selecionado ? " servico-linha-selecionada" : ""}`}>
-      <input
-        type="radio"
-        name="servico"
-        value={servico.id}
-        checked={selecionado}
-        onChange={onSelecionar}
-      />
-      <div className="servico-linha-info">
-        <span className="servico-linha-nome">{servico.nome}</span>
-        {servico.categoria && <span className="servico-linha-categoria">{servico.categoria}</span>}
-      </div>
-      <div className="servico-linha-meta">
-        {servico.tipo && <span className="status-tag">{servico.tipo}</span>}
-        <span className="servico-linha-sla">SLA {rotuloSla(servico.sla_horas, servico.urgencia)}</span>
-      </div>
-    </label>
-  );
-}
+type Categoria = { id: number; nome: string };
 
 export default function NovoChamado() {
-  const [servicos, setServicos] = useState<Servico[]>([]);
-  const [servicoId, setServicoId] = useState("");
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [prazos, setPrazos] = useState<ConfigPrazos>(PRAZOS_PADRAO);
+  const [minhaUnidade, setMinhaUnidade] = useState<{ id: number; rotulo: string } | null>(null);
+  const [carregando, setCarregando] = useState(true);
+
+  const [categoriaId, setCategoriaId] = useState("");
+  const [urgencia, setUrgencia] = useState<Urgencia>("Normal");
+  const [areaComum, setAreaComum] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const [enviado, setEnviado] = useState(false);
+  const [abertoId, setAbertoId] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [avisoAnexos, setAvisoAnexos] = useState<string | null>(null);
 
-  // Só um grupo aberto por vez — abrir outro fecha o anterior. Começa tudo
-  // recolhido.
-  const [grupoAberto, setGrupoAberto] = useState<string | null>(null);
-
   useEffect(() => {
-    fetch("/api/catalogo-servicos")
+    fetch("/api/condominio-config")
       .then((r) => r.json())
-      .then((d) => setServicos((d.servicos || []).filter((x: { ativo?: boolean }) => x.ativo !== false)))
-      .catch(() => setServicos([]));
+      .then((d) => {
+        setCategorias((d.categorias || []).filter((c: { ativo?: boolean }) => c.ativo !== false));
+        if (d.condominio) setPrazos(d.condominio);
+        setMinhaUnidade(d.minhaUnidade ?? null);
+        // Sem unidade vinculada, só dá para abrir chamado de área comum.
+        if (!d.minhaUnidade) setAreaComum(true);
+      })
+      .catch(() => setCategorias([]))
+      .finally(() => setCarregando(false));
   }, []);
-
-  const servicosPorCategoria = useMemo(() => {
-    const grupos = new Map<string, Servico[]>();
-    for (const s of servicos) {
-      const chave = s.categoria || "Sem categoria";
-      if (!grupos.has(chave)) grupos.set(chave, []);
-      grupos.get(chave)!.push(s);
-    }
-    return Array.from(grupos.entries()).sort(([a], [b]) => a.localeCompare(b, "pt-BR"));
-  }, [servicos]);
-
-  function toggleGrupo(categoria: string) {
-    setGrupoAberto((atual) => (atual === categoria ? null : categoria));
-  }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErro(null);
-    setEnviado(false);
+    setAbertoId(null);
     setAvisoAnexos(null);
 
-    if (!servicoId) {
-      setErro("Selecione um serviço.");
+    if (!categoriaId) {
+      setErro("Escolha a categoria.");
       return;
     }
 
@@ -93,18 +51,18 @@ export default function NovoChamado() {
     const formData = new FormData(form);
     const arquivos = formData.getAll("anexos").filter((a): a is File => a instanceof File && a.size > 0);
 
-    const payload = {
-      titulo: formData.get("titulo"),
-      descricao: formData.get("descricao"),
-      servicoId,
-    };
-
     setEnviando(true);
     try {
       const res = await fetch("/api/chamados", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          titulo: formData.get("titulo"),
+          descricao: formData.get("descricao"),
+          categoriaId: Number(categoriaId),
+          urgencia,
+          areaComum,
+        }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "Não foi possível abrir o chamado.");
@@ -125,10 +83,11 @@ export default function NovoChamado() {
         }
       }
 
-      setEnviado(true);
+      setAbertoId(body.id);
       form.reset();
-      setServicoId("");
-      setGrupoAberto(null);
+      setCategoriaId("");
+      setUrgencia("Normal");
+      setAreaComum(!minhaUnidade);
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao abrir o chamado.");
     } finally {
@@ -142,108 +101,107 @@ export default function NovoChamado() {
         <div className="container">
           <span className="eyebrow">Gestão de Condomínio</span>
           <h1>Abrir Chamado</h1>
-          <p className="lede">
-            Descreva o problema — o síndico será notificado e vai acompanhar a resolução.
-          </p>
+          <p className="lede">Conte o que aconteceu. O síndico é avisado e acompanha até resolver.</p>
 
           <form className="risk-form" onSubmit={handleSubmit}>
             <fieldset className="form-section">
-              <legend>Identificação do Problema</legend>
+              <legend>O que aconteceu</legend>
               <div className="form-grid">
                 <div className="form-field form-field-wide">
-                  <label htmlFor="titulo">Título</label>
-                  <input
-                    id="titulo"
-                    name="titulo"
-                    type="text"
-                    required
-                    placeholder="Ex.: Vazamento no teto da garagem"
-                  />
+                  <label htmlFor="titulo">Resumo</label>
+                  <input id="titulo" name="titulo" type="text" required maxLength={120}
+                    placeholder="Ex.: Vazamento no teto da garagem" />
                 </div>
-
                 <div className="form-field form-field-wide">
-                  <label htmlFor="descricao">Descreva o problema</label>
-                  <textarea
-                    id="descricao"
-                    name="descricao"
-                    rows={4}
-                    placeholder="Dê o máximo de detalhes possível: local exato, desde quando, etc."
-                  />
+                  <label htmlFor="descricao">Detalhes (opcional)</label>
+                  <textarea id="descricao" name="descricao" rows={4}
+                    placeholder="Local exato, desde quando, o que já foi tentado..." />
                 </div>
-
                 <div className="form-field form-field-wide">
                   <label htmlFor="anexos">Fotos ou PDF (opcional)</label>
-                  <input
-                    id="anexos"
-                    name="anexos"
-                    type="file"
-                    multiple
-                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
-                  />
+                  <input id="anexos" name="anexos" type="file" multiple
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" />
                   <p className="field-helper">Até 8 MB por arquivo.</p>
                 </div>
               </div>
             </fieldset>
 
             <fieldset className="form-section">
-              <legend>Serviço</legend>
-              <p className="field-helper" style={{ marginTop: 0 }}>
-                Escolha a categoria e depois o serviço. O prazo de atendimento (SLA) já vem definido por ele.
-              </p>
-
-              {servicos.length === 0 ? (
-                <p className="field-helper">
-                  Nenhum serviço cadastrado ainda — peça ao síndico para
-                  cadastrar em "Catálogo de Serviços".
-                </p>
+              <legend>Categoria</legend>
+              {carregando ? (
+                <p className="field-helper">Carregando...</p>
+              ) : categorias.length === 0 ? (
+                <p className="field-helper">Nenhuma categoria ativa. Peça ao síndico para cadastrar em Configurações.</p>
               ) : (
-                <div role="radiogroup" aria-label="Selecione o serviço">
-                  {servicosPorCategoria.map(([categoria, itens]) => {
-                    const aberto = grupoAberto === categoria;
-                    return (
-                      <div key={categoria} className="servico-grupo">
-                        <button
-                          type="button"
-                          className="servico-grupo-header"
-                          onClick={() => toggleGrupo(categoria)}
-                          aria-expanded={aberto}
-                        >
-                          <span>{categoria}</span>
-                          <span className="text-muted" style={{ fontSize: "0.78rem", fontWeight: 400 }}>
-                            {itens.length} serviço{itens.length !== 1 ? "s" : ""} {aberto ? "▾" : "▸"}
-                          </span>
-                        </button>
-                        {aberto && (
-                          <div className="servico-lista">
-                            {itens.map((s) => (
-                              <ServicoLinha
-                                key={s.id}
-                                servico={s}
-                                selecionado={servicoId === String(s.id)}
-                                onSelecionar={() => setServicoId(String(s.id))}
-                              />
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                <div className={cs.chips} role="radiogroup" aria-label="Categoria do chamado">
+                  {categorias.map((c) => (
+                    <button key={c.id} type="button" role="radio" aria-checked={categoriaId === String(c.id)}
+                      className={`${cs.chip} ${categoriaId === String(c.id) ? cs.chipAtivo : ""}`}
+                      onClick={() => setCategoriaId(String(c.id))}>
+                      {c.nome}
+                    </button>
+                  ))}
                 </div>
               )}
             </fieldset>
 
+            <fieldset className="form-section">
+              <legend>Urgência</legend>
+              <div className="form-grid">
+                <label className="form-field" style={{ flexDirection: "row", alignItems: "flex-start", gap: "0.5rem", fontWeight: 400 }}>
+                  <input type="radio" name="urgencia" checked={urgencia === "Normal"} onChange={() => setUrgencia("Normal")} style={{ marginTop: "0.2rem" }} />
+                  <span>
+                    <strong>Normal</strong>
+                    <span className="text-muted" style={{ display: "block", fontSize: "0.8rem" }}>
+                      Atendimento em até {descreverPrazo("Normal", prazos)}.
+                    </span>
+                  </span>
+                </label>
+                <label className="form-field" style={{ flexDirection: "row", alignItems: "flex-start", gap: "0.5rem", fontWeight: 400 }}>
+                  <input type="radio" name="urgencia" checked={urgencia === "Urgente"} onChange={() => setUrgencia("Urgente")} style={{ marginTop: "0.2rem" }} />
+                  <span>
+                    <strong>Urgente</strong>
+                    <span className="text-muted" style={{ display: "block", fontSize: "0.8rem" }}>
+                      Risco à segurança, vazamento forte, falta de água, luz ou elevador. Atendimento em até {descreverPrazo("Urgente", prazos)}.
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset className="form-section">
+              <legend>Onde</legend>
+              <div className="form-grid">
+                <label className="form-field" style={{ flexDirection: "row", alignItems: "center", gap: "0.5rem", fontWeight: 400 }}>
+                  <input type="radio" name="local" checked={!areaComum} disabled={!minhaUnidade} onChange={() => setAreaComum(false)} />
+                  <span>Na minha unidade{minhaUnidade ? ` (${minhaUnidade.rotulo})` : ""}</span>
+                </label>
+                <label className="form-field" style={{ flexDirection: "row", alignItems: "center", gap: "0.5rem", fontWeight: 400 }}>
+                  <input type="radio" name="local" checked={areaComum} onChange={() => setAreaComum(true)} />
+                  <span>Em área comum (garagem, hall, elevador...)</span>
+                </label>
+              </div>
+              {!carregando && !minhaUnidade && (
+                <p className="field-helper">
+                  Sua unidade ainda não está vinculada ao seu cadastro. Peça ao síndico para vincular em Condôminos.
+                </p>
+              )}
+            </fieldset>
+
             <div className="form-actions">
-              <button type="submit" className="btn-primary" disabled={enviando}>
+              <button type="submit" className="btn-primary" disabled={enviando || categorias.length === 0}>
                 {enviando ? "Enviando..." : "Abrir Chamado"}
               </button>
             </div>
 
-            {enviado && (
+            {abertoId && (
               <div className="success-banner">
                 <span className="success-icon">✓</span>
                 <span className="success-text">
-                  <strong>Chamado aberto com sucesso.</strong>
-                  <span>Acompanhe o status (incluindo a urgência) em "Chamados".</span>
+                  <strong>Chamado #{abertoId} aberto.</strong>
+                  <span>
+                    Acompanhe em <Link href={`/condominio/chamados/${abertoId}`}>Chamado #{abertoId}</Link>.
+                  </span>
                 </span>
               </div>
             )}
@@ -265,7 +223,6 @@ export default function NovoChamado() {
               </div>
             )}
           </form>
-
         </div>
       </section>
       <Footer />

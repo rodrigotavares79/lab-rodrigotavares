@@ -2,6 +2,7 @@ import { neon } from "@neondatabase/serverless";
 import { clerkClient } from "@clerk/nextjs/server";
 import { parsePerfilCondominio, type PerfilCondominio } from "@/lib/condominioAuth";
 import { enviarEmail, escaparHtml, layoutEmail, URL_LAB } from "@/lib/condominioEmail";
+import { STATUS_ENCERRADOS } from "@/lib/condominioRegras";
 
 // Alerta automático de estouro de SLA.
 //
@@ -17,8 +18,6 @@ import { enviarEmail, escaparHtml, layoutEmail, URL_LAB } from "@/lib/condominio
 // estouro de prazo gera um único alerta, por causa de
 // chamados.sla_alerta_prazo. A tabela condominio_tarefas evita que ela rode
 // mais de uma vez dentro do intervalo mínimo.
-
-const STATUS_ENCERRADOS = ["Resolvido", "Cancelado"];
 
 type ResultadoVerificacao = {
   executado: boolean;
@@ -69,7 +68,7 @@ export async function verificarAlertasSla(opcoes: { intervaloMinimoMinutos?: num
   const vencidos = await sql`
     UPDATE chamados c
     SET sla_alerta_prazo = c.prazo_sla, sla_alerta_em = now()
-    WHERE c.status <> ALL(${STATUS_ENCERRADOS}::text[])
+    WHERE c.status <> ALL(${[...STATUS_ENCERRADOS]}::text[])
       AND c.prazo_sla < now()
       AND c.sla_alerta_prazo IS DISTINCT FROM c.prazo_sla
     RETURNING c.id, c.titulo, c.urgencia, c.status, c.prazo_sla
@@ -112,7 +111,7 @@ export async function verificarAlertasSla(opcoes: { intervaloMinimoMinutos?: num
       `${vencidos.length} ${plural} do prazo de atendimento`,
       `
         <p style="font-size:14px;line-height:1.6;color:#1a1a18;margin:0 0 12px;">
-          Os chamados abaixo estouraram o prazo (SLA) e ainda estão em aberto:
+          Os chamados abaixo passaram do prazo de atendimento e ainda estão em aberto:
         </p>
         <ul style="padding-left:18px;font-size:14px;line-height:1.5;margin:0 0 12px;">${itens}</ul>
         ${resto}

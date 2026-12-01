@@ -109,12 +109,9 @@ function mesAtualRotulo(): string {
 
 // Cada status tem cor própria, para que nenhum par de fatias se confunda.
 const CORES_STATUS: Record<string, string> = {
-  "Novo": "var(--accent)",
+  "Aberto": "var(--danger)",
   "Em andamento": "var(--warning)",
-  "Aguardando fornecedor": "#7a5ea8",
-  "Paralisado": "#5c6670",
-  "Resolvido": "var(--success)",
-  "Reaberto": "var(--danger)",
+  "Concluído": "var(--success)",
   "Cancelado": "#9db4c4",
 };
 
@@ -368,8 +365,8 @@ function PainelChamados({
       <div className="dash-group-panel-body">
         <div className="dash-group-charts-grid">
           <GraficoPizza titulo="Por Status" dados={statusDados} />
-          <GraficoPizza titulo="SLA" dados={slaDados} />
-          <GraficoBarraHorizontal titulo="Por Serviço" dados={servicoDados} />
+          <GraficoPizza titulo="Prazo" dados={slaDados} />
+          <GraficoBarraHorizontal titulo="Por Categoria" dados={servicoDados} />
           <GraficoBarraHorizontal titulo="Por Fornecedor" dados={fornecedorDados} />
         </div>
       </div>
@@ -455,12 +452,10 @@ export default function CondominioRelatorios() {
           { indicador: "Chamados cadastrados", valor: k.total },
           { indicador: "Chamados urgentes cadastrados", valor: k.urgentes_total },
           { indicador: "Chamados urgentes finalizados", valor: k.urgentes_finalizados },
-          { indicador: "Demandas em aberto", valor: k.demandas_em_aberto },
-          { indicador: "Demandas atendidas", valor: k.demandas_atendidas },
           { indicador: "Em aberto", valor: k.em_aberto },
-          { indicador: "SLA vencido", valor: k.sla_vencido },
-          { indicador: "Resolvidos", valor: k.resolvidos },
-          { indicador: "Serviço mais solicitado", valor: data.servicoMaisSolicitado ? `${data.servicoMaisSolicitado.servico} (${data.servicoMaisSolicitado.total})` : "—" },
+          { indicador: "Atrasados", valor: k.sla_vencido },
+          { indicador: "Concluídos", valor: k.resolvidos },
+          { indicador: "Categoria mais solicitada", valor: data.servicoMaisSolicitado ? `${data.servicoMaisSolicitado.servico} (${data.servicoMaisSolicitado.total})` : "—" },
         ],
         finalizados: painel(data.finalizados, { ok: "Dentro do prazo", nok: "Fora do prazo" }),
         andamento: painel(data.andamento, { ok: "Dentro do prazo", nok: "Vencido" }),
@@ -572,27 +567,19 @@ export default function CondominioRelatorios() {
                   <div className="kpi-card-value">{kpis.urgentes_finalizados}</div>
                 </div>
                 <div className="kpi-card kpi-card-square">
-                  <div className="kpi-card-header">Demandas em Aberto</div>
-                  <div className="kpi-card-value">{kpis.demandas_em_aberto}</div>
-                </div>
-                <div className="kpi-card kpi-card-square">
-                  <div className="kpi-card-header" style={{ background: "var(--success)" }}>Demandas Atendidas</div>
-                  <div className="kpi-card-value">{kpis.demandas_atendidas}</div>
-                </div>
-                <div className="kpi-card kpi-card-square">
                   <div className="kpi-card-header">Em Aberto</div>
                   <div className="kpi-card-value">{kpis.em_aberto}</div>
                 </div>
                 <div className="kpi-card kpi-card-square">
-                  <div className="kpi-card-header" style={{ background: "var(--danger)" }}>SLA Vencido</div>
+                  <div className="kpi-card-header" style={{ background: "var(--danger)" }}>Atrasados</div>
                   <div className="kpi-card-value">{kpis.sla_vencido}</div>
                 </div>
                 <div className="kpi-card kpi-card-square">
-                  <div className="kpi-card-header" style={{ background: "var(--success)" }}>Resolvidos</div>
+                  <div className="kpi-card-header" style={{ background: "var(--success)" }}>Concluídos</div>
                   <div className="kpi-card-value">{kpis.resolvidos}</div>
                 </div>
                 <div className="kpi-card kpi-card-square">
-                  <div className="kpi-card-header">Serviço Mais Solicitado {data.periodo?.filtrado ? "(no período)" : "(30 dias)"}</div>
+                  <div className="kpi-card-header">Categoria Mais Solicitada {data.periodo?.filtrado ? "(no período)" : "(30 dias)"}</div>
                   {servico ? (
                     <>
                       <div className="kpi-card-value kpi-card-value-texto">{servico.servico}</div>
@@ -621,7 +608,6 @@ export default function CondominioRelatorios() {
 
               <div className={r.linhaGraficos}>
                 <GraficoAtividadeMensal dados={data.atividadeMensal} rotulo={data.periodo?.rotuloGrafico ?? mesAtualRotulo()} />
-                <GraficoBolhas dados={data.porTipoMensal} rotulo={data.periodo?.rotuloGrafico ?? mesAtualRotulo()} />
               </div>
 
               <div className="dash-panel">

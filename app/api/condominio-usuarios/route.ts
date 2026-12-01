@@ -5,10 +5,12 @@ import {
   podeGerirChamados,
   podeVisualizarAdmin,
   parsePerfilCondominio,
+  parseUnidadeId,
   calcularPrazoConselheiroAdmin,
   adicionarDiasUteis,
   type PerfilCondominio,
 } from "@/lib/condominioAuth";
+import { metadataDaUnidade } from "@/lib/condominioDados";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +46,7 @@ export async function GET() {
         email,
         perfil,
         unidade: typeof metadata.unidadeCondominio === "string" ? metadata.unidadeCondominio : "",
+        unidadeId: parseUnidadeId(metadata),
         conselheiroAdminPrazoAte: prazoISO,
         diasUteisRestantes,
         conselheiroAdminPrazoValido: prazoValido,
@@ -67,7 +70,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Só o síndico ou conselheiro convida condôminos." }, { status: 403 });
     }
 
-    const { email, perfil, unidade } = await request.json();
+    const { email, perfil, unidadeId } = await request.json();
     if (!email || typeof email !== "string" || !email.includes("@")) {
       return NextResponse.json({ error: "E-mail inválido." }, { status: 400 });
     }
@@ -89,9 +92,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const unidade = await metadataDaUnidade(unidadeId);
+    if (!unidade.ok) {
+      return NextResponse.json({ error: unidade.erro }, { status: 400 });
+    }
+
     const publicMetadata: Record<string, unknown> = {
       perfilCondominio: perfil,
-      unidadeCondominio: unidade || null,
+      ...unidade.metadata,
     };
     if (perfil === "conselheiro_admin") {
       publicMetadata.conselheiroAdminPrazoAte = adicionarDiasUteis(new Date(), 30).toISOString();

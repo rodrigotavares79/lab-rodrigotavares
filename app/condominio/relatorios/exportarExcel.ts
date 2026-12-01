@@ -30,8 +30,8 @@ function abaPainel(nome: string, p: Painel): Aba {
     larguras: [18, 42, 14],
     linhas: [
       ...p.porStatus.map((x) => ["Por status", x.status, x.total]),
-      ...p.sla.map((x) => ["SLA", x.rotulo, x.total]),
-      ...p.porServico.map((x) => ["Por serviço", x.servico, x.total]),
+      ...p.sla.map((x) => ["Prazo", x.rotulo, x.total]),
+      ...p.porServico.map((x) => ["Por categoria", x.servico, x.total]),
       ...p.porFornecedor.map((x) => ["Por fornecedor", x.fornecedor, x.total]),
     ],
   };
@@ -57,12 +57,6 @@ export function exportarRelatorioExcel(dados: DadosExportacao, nomeArquivo: stri
       cabecalho: ["Dia", "Abertos", "Encerrados"],
       larguras: [14, 12, 12],
       linhas: dados.atividade.map((a) => [a.dia.split("-").reverse().join("/"), a.abertos, a.encerrados]),
-    },
-    {
-      nome: "Problemas x Demandas",
-      cabecalho: ["Tipo", `Quantidade (${dados.rotuloAtividade})`],
-      larguras: [18, 34],
-      linhas: dados.porTipo.map((t) => [t.tipo, t.total]),
     },
     {
       nome: dados.rotuloRecentes,

@@ -4,8 +4,6 @@ import { getUsuarioCondominio, podeVisualizarAdmin } from "@/lib/condominioAuth"
 
 export const dynamic = "force-dynamic";
 
-const ENCERRADOS = ["Resolvido", "Cancelado"];
-
 const DIA_MS = 24 * 60 * 60 * 1000;
 const MAX_DIAS_PERIODO = 366;
 
@@ -101,10 +99,10 @@ export async function GET(request: NextRequest) {
       SELECT
         COUNT(*)::int AS total,
         COUNT(*) FILTER (WHERE urgencia = 'Urgente')::int AS urgentes_total,
-        COUNT(*) FILTER (WHERE urgencia = 'Urgente' AND status IN ('Resolvido', 'Cancelado'))::int AS urgentes_finalizados,
-        COUNT(*) FILTER (WHERE status NOT IN ('Resolvido', 'Cancelado'))::int AS em_aberto,
-        COUNT(*) FILTER (WHERE status NOT IN ('Resolvido', 'Cancelado') AND prazo_sla < now())::int AS sla_vencido,
-        COUNT(*) FILTER (WHERE status = 'Resolvido')::int AS resolvidos,
+        COUNT(*) FILTER (WHERE urgencia = 'Urgente' AND status IN ('Concluído', 'Cancelado'))::int AS urgentes_finalizados,
+        COUNT(*) FILTER (WHERE status NOT IN ('Concluído', 'Cancelado'))::int AS em_aberto,
+        COUNT(*) FILTER (WHERE status NOT IN ('Concluído', 'Cancelado') AND prazo_sla < now())::int AS sla_vencido,
+        COUNT(*) FILTER (WHERE status = 'Concluído')::int AS resolvidos,
         (SELECT COUNT(*)::int FROM chamados
           WHERE criado_em >= ${tendIni.toISOString()}::timestamptz AND criado_em < ${tendFim.toISOString()}::timestamptz) AS cadastrados_periodo_atual,
         (SELECT COUNT(*)::int FROM chamados
@@ -113,95 +111,84 @@ export async function GET(request: NextRequest) {
       WHERE criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
     `;
 
-    // Demandas (tipo = 'Demanda' no catálogo) em aberto x atendidas.
-    const demandasRows = await sql`
-      SELECT
-        COUNT(*) FILTER (WHERE s.tipo = 'Demanda' AND c.status NOT IN ('Resolvido', 'Cancelado'))::int AS demandas_em_aberto,
-        COUNT(*) FILTER (WHERE s.tipo = 'Demanda' AND c.status IN ('Resolvido', 'Cancelado'))::int AS demandas_atendidas
-      FROM chamados c
-      LEFT JOIN catalogo_servicos s ON s.id = c.tipo_id
-      WHERE c.criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND c.criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
-    `;
+    // "Demandas" vinham do tipo do antigo Catálogo de Serviços, que deixou
+    // de existir; os campos continuam na resposta, zerados, até a tela de
+    // relatórios ser refeita (resumo do mês).
+    const demandasRows = [{ demandas_em_aberto: 0, demandas_atendidas: 0 }];
 
-    // Serviço mais solicitado no último mês. Desempate: nº de chamados,
-    // depois se é incidente (tipo = 'Problema'), depois maior urgência do
-    // serviço, depois se teve algum chamado marcado como global.
+    // Categoria mais solicitada no período. Desempate: mais chamados
+    // urgentes, depois algum marcado como global.
     const servicoMesRows = await sql`
       SELECT
-        s.nome AS servico,
-        s.tipo,
-        s.urgencia,
+        cat.nome AS servico,
         COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE c.urgencia = 'Urgente')::int AS urgentes,
         BOOL_OR(c.global) AS tem_global
       FROM chamados c
-      JOIN catalogo_servicos s ON s.id = c.tipo_id
+      JOIN cond_categorias cat ON cat.id = c.categoria_id
       WHERE c.criado_em >= ${servIni}::timestamptz AND c.criado_em < ${servFim}::timestamptz
-      GROUP BY s.nome, s.tipo, s.urgencia
-      ORDER BY
-        total DESC,
-        (s.tipo = 'Problema') DESC,
-        CASE s.urgencia WHEN 'Urgente' THEN 3 WHEN 'Média' THEN 2 WHEN 'Baixa' THEN 1 ELSE 0 END DESC,
-        tem_global DESC
+      GROUP BY cat.nome
+      ORDER BY total DESC, urgentes DESC, tem_global DESC
       LIMIT 1
     `;
 
     // --- Painéis "Finalizados" e "Em andamento" ---
     const porStatusFinalizados = await sql`
       SELECT status, COUNT(*)::int AS total FROM chamados
-      WHERE status IN ('Resolvido', 'Cancelado') AND criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
+      WHERE status IN ('Concluído', 'Cancelado') AND criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
       GROUP BY status ORDER BY total DESC
     `;
     const porStatusAndamento = await sql`
       SELECT status, COUNT(*)::int AS total FROM chamados
-      WHERE status NOT IN ('Resolvido', 'Cancelado') AND criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
+      WHERE status NOT IN ('Concluído', 'Cancelado') AND criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
       GROUP BY status ORDER BY total DESC
     `;
 
     const porServicoFinalizados = await sql`
-      SELECT s.nome AS servico, COUNT(*)::int AS total
-      FROM chamados c JOIN catalogo_servicos s ON s.id = c.tipo_id
-      WHERE c.status IN ('Resolvido', 'Cancelado') AND c.criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND c.criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
-      GROUP BY s.nome ORDER BY total DESC LIMIT 8
+      SELECT cat.nome AS servico, COUNT(*)::int AS total
+      FROM chamados c JOIN cond_categorias cat ON cat.id = c.categoria_id
+      WHERE c.status IN ('Concluído', 'Cancelado') AND c.criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND c.criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
+      GROUP BY cat.nome ORDER BY total DESC LIMIT 8
     `;
     const porServicoAndamento = await sql`
-      SELECT s.nome AS servico, COUNT(*)::int AS total
-      FROM chamados c JOIN catalogo_servicos s ON s.id = c.tipo_id
-      WHERE c.status NOT IN ('Resolvido', 'Cancelado') AND c.criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND c.criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
-      GROUP BY s.nome ORDER BY total DESC LIMIT 8
+      SELECT cat.nome AS servico, COUNT(*)::int AS total
+      FROM chamados c JOIN cond_categorias cat ON cat.id = c.categoria_id
+      WHERE c.status NOT IN ('Concluído', 'Cancelado') AND c.criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND c.criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
+      GROUP BY cat.nome ORDER BY total DESC LIMIT 8
     `;
 
     const porFornecedorFinalizados = await sql`
       SELECT f.nome_fantasia AS fornecedor, COUNT(*)::int AS total
       FROM chamados c JOIN fornecedores f ON f.id = c.fornecedor_id
-      WHERE c.status IN ('Resolvido', 'Cancelado') AND c.criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND c.criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
+      WHERE c.status IN ('Concluído', 'Cancelado') AND c.criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND c.criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
       GROUP BY f.nome_fantasia ORDER BY total DESC LIMIT 8
     `;
     const porFornecedorAndamento = await sql`
       SELECT f.nome_fantasia AS fornecedor, COUNT(*)::int AS total
       FROM chamados c JOIN fornecedores f ON f.id = c.fornecedor_id
-      WHERE c.status NOT IN ('Resolvido', 'Cancelado') AND c.criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND c.criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
+      WHERE c.status NOT IN ('Concluído', 'Cancelado') AND c.criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND c.criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
       GROUP BY f.nome_fantasia ORDER BY total DESC LIMIT 8
     `;
 
-    // SLA dos finalizados: só considera os Resolvidos (Cancelado não tem
+    // Prazo dos finalizados: só considera os Concluídos (Cancelado não tem
     // "cumprimento de prazo" — foi encerrado sem atendimento).
     const slaFinalizadosRows = await sql`
       SELECT
         COUNT(*) FILTER (WHERE atualizado_em <= prazo_sla)::int AS dentro_prazo,
         COUNT(*) FILTER (WHERE atualizado_em > prazo_sla)::int AS fora_prazo
       FROM chamados
-      WHERE status = 'Resolvido' AND prazo_sla IS NOT NULL AND criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
+      WHERE status = 'Concluído' AND prazo_sla IS NOT NULL AND criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
     `;
     const slaAndamentoRows = await sql`
       SELECT
         COUNT(*) FILTER (WHERE prazo_sla IS NULL OR prazo_sla >= now())::int AS dentro_prazo,
         COUNT(*) FILTER (WHERE prazo_sla IS NOT NULL AND prazo_sla < now())::int AS vencido
       FROM chamados
-      WHERE status NOT IN ('Resolvido', 'Cancelado') AND criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
+      WHERE status NOT IN ('Concluído', 'Cancelado') AND criado_em >= COALESCE(${pIni}::timestamptz, '-infinity') AND criado_em < COALESCE(${pFim}::timestamptz, 'infinity')
     `;
 
     // Atividade dia a dia (no período filtrado ou, sem filtro, no mês
-    // corrente): abertos (criação) x encerrados (virou Resolvido/Cancelado no
+    // corrente): abertos (criação) x encerrados (virou Concluído/Cancelado no
     // histórico). Dias contados no horário de Brasília.
     const atividadeMensal = await sql`
       WITH dias AS (
@@ -216,7 +203,7 @@ export async function GET(request: NextRequest) {
       encerrados AS (
         SELECT (criado_em AT TIME ZONE 'America/Sao_Paulo')::date AS dia, COUNT(*)::int AS total
         FROM chamados_historico
-        WHERE status_novo IN ('Resolvido', 'Cancelado')
+        WHERE status_novo IN ('Concluído', 'Cancelado')
           AND criado_em >= ${grafIni}::timestamptz AND criado_em < ${grafFim}::timestamptz
         GROUP BY 1
       )
@@ -227,14 +214,8 @@ export async function GET(request: NextRequest) {
       ORDER BY d.dia
     `;
 
-    // Problemas x Demandas na mesma janela do gráfico de atividade.
-    const porTipoMensal = await sql`
-      SELECT s.tipo, COUNT(*)::int AS total
-      FROM chamados c
-      JOIN catalogo_servicos s ON s.id = c.tipo_id
-      WHERE c.criado_em >= ${grafIni}::timestamptz AND c.criado_em < ${grafFim}::timestamptz AND s.tipo IS NOT NULL
-      GROUP BY 1
-    `;
+    // Problemas x Demandas dependia do antigo catálogo: sem dados.
+    const porTipoMensal: { tipo: string; total: number }[] = [];
 
     const recentes = veTodosChamados
       ? await sql`

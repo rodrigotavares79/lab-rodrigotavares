@@ -11,6 +11,7 @@ type UsuarioCondominio = {
   email: string;
   perfil: Perfil;
   unidade: string;
+  unidadeId: number | null;
   conselheiroAdminPrazoAte: string | null;
   diasUteisRestantes: number | null;
   conselheiroAdminPrazoValido: boolean;
@@ -30,6 +31,25 @@ const BADGE_PERFIL: Record<Perfil, string> = {
   condomino: "badge badge-baixo",
 };
 
+type OpcaoUnidade = { id: number; rotulo: string };
+
+// Unidade do morador para o campo de seleção: pelo id ou, em cadastros
+// antigos, pelo texto.
+function unidadeInicial(usuario: UsuarioCondominio, unidades: OpcaoUnidade[]): string {
+  if (usuario.unidadeId) return String(usuario.unidadeId);
+  const porTexto = unidades.find((u) => u.rotulo.toLowerCase() === (usuario.unidade || "").toLowerCase());
+  return porTexto ? String(porTexto.id) : "";
+}
+
+function SeletorUnidade({ id, valor, unidades, onChange }: { id?: string; valor: string; unidades: OpcaoUnidade[]; onChange: (v: string) => void }) {
+  return (
+    <select id={id} value={valor} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Sem unidade</option>
+      {unidades.map((u) => <option key={u.id} value={u.id}>{u.rotulo}</option>)}
+    </select>
+  );
+}
+
 function formatData(iso: string | null): string {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("pt-BR");
@@ -41,7 +61,9 @@ function LinhaUsuario({
   podeEditar,
   podeRenovarEste,
   onAtualizado,
+  unidades,
 }: {
+  unidades: OpcaoUnidade[];
   usuario: UsuarioCondominio;
   souEu: boolean;
   podeEditar: boolean;
@@ -50,7 +72,7 @@ function LinhaUsuario({
 }) {
   const [editando, setEditando] = useState(false);
   const [perfil, setPerfil] = useState<Perfil>(usuario.perfil);
-  const [unidade, setUnidade] = useState(usuario.unidade);
+  const [unidade, setUnidade] = useState(() => unidadeInicial(usuario, unidades));
   const [salvando, setSalvando] = useState(false);
   const [renovando, setRenovando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -62,7 +84,7 @@ function LinhaUsuario({
       const res = await fetch(`/api/condominio-usuarios/${usuario.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ perfil, unidade }),
+        body: JSON.stringify({ perfil, unidadeId: unidade ? Number(unidade) : null }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "Falha ao salvar.");
@@ -154,7 +176,7 @@ function LinhaUsuario({
           </div>
           <div className="form-field" style={{ maxWidth: "14rem" }}>
             <label>Unidade</label>
-            <input type="text" value={unidade} onChange={(e) => setUnidade(e.target.value)} placeholder="Ex.: Bloco 2, Apto 304" />
+            <SeletorUnidade valor={unidade} unidades={unidades} onChange={setUnidade} />
           </div>
           <div className="form-actions" style={{ marginTop: 0 }}>
             <button type="button" className="btn-primary" onClick={salvar} disabled={salvando}>
@@ -162,7 +184,7 @@ function LinhaUsuario({
             </button>
             <button
               type="button"
-              onClick={() => { setEditando(false); setPerfil(usuario.perfil); setUnidade(usuario.unidade); setErro(null); }}
+              onClick={() => { setEditando(false); setPerfil(usuario.perfil); setUnidade(unidadeInicial(usuario, unidades)); setErro(null); }}
               style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "0.85rem" }}
             >
               Cancelar
@@ -290,6 +312,7 @@ export default function ManutencaoDeCondominos() {
   const [email, setEmail] = useState("");
   const [perfilConvite, setPerfilConvite] = useState<Perfil>("condomino");
   const [unidadeConvite, setUnidadeConvite] = useState("");
+  const [unidades, setUnidades] = useState<OpcaoUnidade[]>([]);
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
   const [erroConvite, setErroConvite] = useState<string | null>(null);
@@ -311,6 +334,10 @@ export default function ManutencaoDeCondominos() {
 
   useEffect(() => {
     carregarUsuarios();
+    fetch("/api/condominio-config")
+      .then((r) => r.json())
+      .then((d) => setUnidades((d.unidades || []).filter((u: { ativo: boolean }) => u.ativo)))
+      .catch(() => setUnidades([]));
   }, []);
 
   async function handleConvidar(e: FormEvent) {
@@ -322,7 +349,7 @@ export default function ManutencaoDeCondominos() {
       const res = await fetch("/api/condominio-usuarios", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, perfil: perfilConvite, unidade: unidadeConvite }),
+        body: JSON.stringify({ email, perfil: perfilConvite, unidadeId: unidadeConvite ? Number(unidadeConvite) : null }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "Falha ao convidar.");
@@ -404,13 +431,10 @@ export default function ManutencaoDeCondominos() {
                   </div>
                   <div className="form-field">
                     <label htmlFor="unidadeConvite">Unidade</label>
-                    <input
-                      id="unidadeConvite"
-                      type="text"
-                      value={unidadeConvite}
-                      onChange={(e) => setUnidadeConvite(e.target.value)}
-                      placeholder="Ex.: Bloco 2, Apto 304"
-                    />
+                    <SeletorUnidade id="unidadeConvite" valor={unidadeConvite} unidades={unidades} onChange={setUnidadeConvite} />
+                    {unidades.length === 0 && (
+                      <p className="field-helper">Cadastre as unidades em <a href="/condominio/configuracoes">Configurações</a>.</p>
+                    )}
                   </div>
                 </div>
               </fieldset>
@@ -476,8 +500,9 @@ export default function ManutencaoDeCondominos() {
                     <tbody>
                       {usuarios.map((u) => (
                         <LinhaUsuario
-                          key={u.id}
+                          key={`${u.id}-${unidades.length}`}
                           usuario={u}
+                          unidades={unidades}
                           souEu={u.id === meuId}
                           podeEditar={podeEditar}
                           podeRenovarEste={podeEditar || u.id === meuId}

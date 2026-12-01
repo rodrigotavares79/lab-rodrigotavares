@@ -3,8 +3,17 @@
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Footer from "@/components/Footer";
+import {
+  STATUS_CHAMADO,
+  URGENCIAS,
+  acoesDoMorador,
+  estaAtrasado,
+  exigeJustificativa,
+  tempoDesde,
+} from "@/lib/condominioRegras";
 
 type Fornecedor = { id: number; nome_fantasia: string; ativo?: boolean };
+type Categoria = { id: number; nome: string; ativo: boolean };
 
 type ChamadoDetalhe = {
   id: number;
@@ -14,10 +23,12 @@ type ChamadoDetalhe = {
   status: string;
   prazo_sla: string | null;
   global: boolean;
+  area_comum: boolean;
   aberto_por_nome: string;
   aberto_por_unidade: string | null;
   criado_em: string;
-  servico: string | null;
+  categoria_id: number | null;
+  categoria: string | null;
   fornecedor_id: number | null;
   fornecedor: string | null;
 };
@@ -49,41 +60,10 @@ type Anexo = {
   criado_em: string;
 };
 
-// O que quem abriu o chamado pode fazer com ele (mesma regra da API).
-const STATUS_ABERTOS = ["Novo", "Em andamento", "Aguardando fornecedor", "Paralisado", "Reaberto"];
-function acoesDoAutor(statusAtual: string): { status: string; rotulo: string; dica: string }[] {
-  if (STATUS_ABERTOS.includes(statusAtual)) {
-    return [
-      { status: "Resolvido", rotulo: "Marcar como resolvido", dica: "O problema foi solucionado." },
-      { status: "Cancelado", rotulo: "Cancelar chamado", dica: "O chamado não é mais necessário." },
-    ];
-  }
-  if (statusAtual === "Resolvido" || statusAtual === "Cancelado") {
-    return [{ status: "Reaberto", rotulo: "Reabrir chamado", dica: "O problema voltou ou não foi resolvido. O prazo recomeça a contar." }];
-  }
-  return [];
-}
-
-const STATUS_OPCOES = [
-  "Novo",
-  "Em andamento",
-  "Aguardando fornecedor",
-  "Paralisado",
-  "Resolvido",
-  "Reaberto",
-  "Cancelado",
-];
-
 function classeUrgencia(urgencia: string | null): string {
   if (urgencia === "Urgente") return "badge badge-critico";
-  if (urgencia === "Média") return "badge badge-medio";
-  if (urgencia === "Baixa") return "badge badge-baixo";
+  if (urgencia === "Normal") return "badge badge-baixo";
   return "";
-}
-
-function slaVencido(prazo: string | null, status: string): boolean {
-  if (!prazo || status === "Resolvido" || status === "Cancelado") return false;
-  return new Date(prazo) < new Date();
 }
 
 function formatDataHora(iso: string | null): string {
@@ -114,7 +94,10 @@ export default function DetalheDoChamado() {
   const [erro, setErro] = useState<string | null>(null);
 
   const [fornecedores, setFornecedores] = useState<Fornecedor[]>([]);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [statusForm, setStatusForm] = useState("");
+  const [urgenciaForm, setUrgenciaForm] = useState("");
+  const [categoriaForm, setCategoriaForm] = useState("");
   const [fornecedorForm, setFornecedorForm] = useState("");
   const [globalForm, setGlobalForm] = useState(false);
   const [justificativaForm, setJustificativaForm] = useState("");
@@ -149,6 +132,8 @@ export default function DetalheDoChamado() {
         setPerfil(d.perfil);
         setEAutor(Boolean(d.eAutor));
         setStatusForm(d.chamado.status);
+        setUrgenciaForm(d.chamado.urgencia ?? "Normal");
+        setCategoriaForm(d.chamado.categoria_id ? String(d.chamado.categoria_id) : "");
         setFornecedorForm(d.chamado.fornecedor_id ? String(d.chamado.fornecedor_id) : "");
         setGlobalForm(d.chamado.global);
       })
@@ -216,6 +201,10 @@ export default function DetalheDoChamado() {
       .then((r) => r.json())
       .then((d) => setFornecedores(d.fornecedores || []))
       .catch(() => setFornecedores([]));
+    fetch("/api/condominio-config")
+      .then((r) => r.json())
+      .then((d) => setCategorias(d.categorias || []))
+      .catch(() => setCategorias([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params?.id]);
 
@@ -226,6 +215,10 @@ export default function DetalheDoChamado() {
   const fornecedoresSelecionaveis = fornecedores.filter(
     (f) => f.ativo !== false || (chamado?.fornecedor_id != null && f.id === chamado.fornecedor_id)
   );
+  const categoriasSelecionaveis = categorias.filter(
+    (c) => c.ativo !== false || (chamado?.categoria_id != null && c.id === chamado.categoria_id)
+  );
+  const justificativaObrigatoria = !!chamado && exigeJustificativa(chamado.status, statusForm);
 
   async function handleAcaoAutor(e: React.FormEvent) {
     e.preventDefault();
@@ -237,7 +230,7 @@ export default function DetalheDoChamado() {
       const res = await fetch(`/api/chamados/${chamado.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: acaoAutor, justificativa: justificativaAutor }),
+        body: JSON.stringify({ status: acaoAutor, justificativa: justificativaAutor.trim() || undefined }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "Falha ao atualizar o chamado.");
@@ -263,10 +256,11 @@ export default function DetalheDoChamado() {
       const res = await fetch(`/api/chamados/${chamado.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        // Status só vai quando muda: assim trocar só o fornecedor ou a
-        // visibilidade não exige justificativa.
+        // Status só vai quando muda.
         body: JSON.stringify({
           ...(statusForm !== chamado.status ? { status: statusForm } : {}),
+          ...(urgenciaForm !== chamado.urgencia ? { urgencia: urgenciaForm } : {}),
+          ...(categoriaForm && Number(categoriaForm) !== chamado.categoria_id ? { categoriaId: Number(categoriaForm) } : {}),
           fornecedorId: fornecedorForm ? Number(fornecedorForm) : null,
           global: globalForm,
           justificativa: justificativaForm.trim() || undefined,
@@ -335,10 +329,10 @@ export default function DetalheDoChamado() {
                 {chamado.urgencia && <span className={classeUrgencia(chamado.urgencia)} style={{ alignSelf: "center", padding: "0.3rem 0.75rem" }}>{chamado.urgencia}</span>}
                 <span className="status-tag" style={{ fontSize: "0.8rem", marginTop: 0, padding: "0.3rem 0.75rem" }}>Status: {chamado.status}</span>
                 {chamado.global && <span className="status-tag" style={{ fontSize: "0.8rem", marginTop: 0, padding: "0.3rem 0.75rem" }}>Visível a todos</span>}
-                {slaVencido(chamado.prazo_sla, chamado.status) && (
+                {estaAtrasado(chamado.prazo_sla, chamado.status) && (
                   <span className="report-vencida" style={{ fontSize: "0.85rem" }}>
                     <span className="legend-dot" style={{ background: "var(--danger)" }} />
-                    SLA vencido
+                    Atrasado
                   </span>
                 )}
               </div>
@@ -350,11 +344,11 @@ export default function DetalheDoChamado() {
                     <tbody>
                       <LinhaCampo label="Título" value={chamado.titulo} />
                       <LinhaCampo label="Descrição" value={chamado.descricao || "—"} />
-                      <LinhaCampo label="Serviço" value={chamado.servico || "—"} />
+                      <LinhaCampo label="Categoria" value={chamado.categoria || "—"} />
                       <LinhaCampo label="Aberto por" value={chamado.aberto_por_nome} />
-                      <LinhaCampo label="Unidade" value={chamado.aberto_por_unidade || "—"} />
-                      <LinhaCampo label="Data de abertura" value={formatDataHora(chamado.criado_em)} />
-                      <LinhaCampo label="Prazo SLA" value={formatDataHora(chamado.prazo_sla)} />
+                      <LinhaCampo label="Local" value={chamado.area_comum ? "Área comum" : chamado.aberto_por_unidade || "—"} />
+                      <LinhaCampo label="Aberto em" value={`${formatDataHora(chamado.criado_em)} (${tempoDesde(chamado.criado_em)})`} />
+                      <LinhaCampo label="Prazo de atendimento" value={formatDataHora(chamado.prazo_sla)} />
                       <LinhaCampo label="Fornecedor responsável" value={chamado.fornecedor || "—"} />
                     </tbody>
                   </table>
@@ -367,13 +361,29 @@ export default function DetalheDoChamado() {
                   <div className="dash-panel-header">Atualizar Chamado</div>
                   <div className="dash-panel-body">
                     <p className="field-helper" style={{ marginTop: 0, marginBottom: "1rem" }}>
-                      Mudar o status exige justificativa; trocar só o fornecedor ou a visibilidade, não.
+                      Cancelar e reabrir exigem justificativa. Nas demais mudanças, o comentário é opcional
+                      e fica no histórico. Mudar a urgência recalcula o prazo.
                     </p>
                     <form onSubmit={handleSalvar} className="form-grid" style={{ maxWidth: "34rem" }}>
                       <div className="form-field">
                         <label htmlFor="statusForm">Status</label>
                         <select id="statusForm" value={statusForm} onChange={(e) => setStatusForm(e.target.value)}>
-                          {STATUS_OPCOES.map((s) => <option key={s} value={s}>{s}</option>)}
+                          {STATUS_CHAMADO.map((s) => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                      </div>
+                      <div className="form-field">
+                        <label htmlFor="urgenciaForm">Urgência</label>
+                        <select id="urgenciaForm" value={urgenciaForm} onChange={(e) => setUrgenciaForm(e.target.value)}>
+                          {URGENCIAS.map((u) => <option key={u} value={u}>{u}</option>)}
+                        </select>
+                      </div>
+                      <div className="form-field">
+                        <label htmlFor="categoriaForm">Categoria</label>
+                        <select id="categoriaForm" value={categoriaForm} onChange={(e) => setCategoriaForm(e.target.value)}>
+                          {!categoriaForm && <option value="">—</option>}
+                          {categoriasSelecionaveis.map((c) => (
+                            <option key={c.id} value={c.id}>{c.nome}{c.ativo === false ? " (inativa)" : ""}</option>
+                          ))}
                         </select>
                       </div>
                       <div className="form-field">
@@ -398,12 +408,15 @@ export default function DetalheDoChamado() {
                         </label>
                       </div>
                       <div className="form-field form-field-wide">
-                        <label htmlFor="justificativaForm">Justificativa da Alteração</label>
+                        <label htmlFor="justificativaForm">
+                          {justificativaObrigatoria ? "Justificativa (obrigatória)" : "Comentário (opcional)"}
+                        </label>
                         <textarea
                           id="justificativaForm"
                           rows={3}
                           value={justificativaForm}
                           onChange={(e) => setJustificativaForm(e.target.value)}
+                          required={justificativaObrigatoria}
                           placeholder="Ex.: Fornecedor acionado, visita agendada para amanhã às 10h."
                         />
                       </div>
@@ -424,14 +437,14 @@ export default function DetalheDoChamado() {
                 </div>
               )}
 
-              {!gerente && eAutor && acoesDoAutor(chamado.status).length > 0 && (
+              {!gerente && eAutor && acoesDoMorador(chamado.status).length > 0 && (
                 <div className="dash-panel">
                   <div className="dash-panel-header">Atualizar meu chamado</div>
                   <div className="dash-panel-body">
                     <form onSubmit={handleAcaoAutor} className="form-grid" style={{ maxWidth: "34rem" }}>
                       <div className="form-field form-field-wide">
                         <span style={{ fontSize: "0.85rem", fontWeight: 600 }}>O que você quer fazer?</span>
-                        {acoesDoAutor(chamado.status).map((a) => (
+                        {acoesDoMorador(chamado.status).map((a) => (
                           <label key={a.status} style={{ display: "flex", alignItems: "flex-start", gap: "0.5rem", fontWeight: 400, marginTop: "0.5rem" }}>
                             <input
                               type="radio"
@@ -449,14 +462,16 @@ export default function DetalheDoChamado() {
                         ))}
                       </div>
                       <div className="form-field form-field-wide">
-                        <label htmlFor="justificativaAutor">Justificativa</label>
+                        <label htmlFor="justificativaAutor">
+                          {acaoAutor && exigeJustificativa(chamado.status, acaoAutor) ? "Motivo (obrigatório)" : "Comentário (opcional)"}
+                        </label>
                         <textarea
                           id="justificativaAutor"
                           rows={3}
                           value={justificativaAutor}
                           onChange={(e) => setJustificativaAutor(e.target.value)}
-                          placeholder="Explique o motivo (obrigatório)."
-                          required
+                          placeholder={acaoAutor && exigeJustificativa(chamado.status, acaoAutor) ? "Explique o motivo." : "Se quiser, deixe um comentário."}
+                          required={!!acaoAutor && exigeJustificativa(chamado.status, acaoAutor)}
                         />
                       </div>
                       <div className="form-field-wide form-actions">

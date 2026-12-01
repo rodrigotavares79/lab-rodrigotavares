@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { verificarAlertasSla } from "@/lib/condominioAlertaSla";
 import { neon } from "@neondatabase/serverless";
 import { getUsuarioCondominio, podeGerirChamados } from "@/lib/condominioAuth";
+import { getCondominioAtual } from "@/lib/condominioDados";
 import { fonteMono, fonteSans, fonteSerif } from "@/lib/condominioFonts";
 import CondominioSidebar from "@/components/condominio/CondominioSidebar";
 import s from "./condominio.module.css";
@@ -28,19 +29,22 @@ export default async function CondominioLayout({ children }: { children: React.R
 
   let chamadosAbertos = 0;
   let naoLidas = 0;
+  let nomeCondominio: string | undefined;
   try {
     const sql = neon(process.env.DATABASE_URL!, { fetchOptions: { cache: "no-store" } });
+    nomeCondominio = (await getCondominioAtual(sql).catch(() => null))?.nome;
     const [abertos, mensagens] = await Promise.all([
       // Síndico/conselheiro: chamados de todo o condomínio com prazo vencido
+      // (atrasados)
       // (o que pede ação). Demais: os próprios chamados ainda em aberto.
       gerente
         ? sql`
             SELECT count(*)::int AS n FROM chamados
-            WHERE status NOT IN ('Resolvido','Cancelado') AND prazo_sla < now()
+            WHERE status NOT IN ('Concluído','Cancelado') AND prazo_sla < now()
           `
         : sql`
             SELECT count(*)::int AS n FROM chamados
-            WHERE aberto_por_email = ${usuario.email} AND status NOT IN ('Resolvido','Cancelado')
+            WHERE aberto_por_email = ${usuario.email} AND status NOT IN ('Concluído','Cancelado')
           `,
       sql`
         SELECT count(*)::int AS n FROM comunicados c
@@ -58,7 +62,7 @@ export default async function CondominioLayout({ children }: { children: React.R
 
   return (
     <div className={`condominio-shell ${s.shell} ${fonteSerif.variable} ${fonteMono.variable} ${fonteSans.variable}`}>
-      <CondominioSidebar nome={usuario.nome} unidade={usuario.unidade} gerente={gerente}
+      <CondominioSidebar nomeCondominio={nomeCondominio} nome={usuario.nome} unidade={usuario.unidade} gerente={gerente}
         chamadosAbertos={chamadosAbertos} naoLidas={naoLidas} />
       <div className={s.conteudo}>{children}</div>
     </div>

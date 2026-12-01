@@ -1,137 +1,162 @@
--- Dados fictícios pra testar o módulo de Gestão de Condomínio: catálogo de
--- serviços típicos do ramo, alguns fornecedores, e uma leva de chamados
--- (condôminos com nomes de personagens de Star Wars) em status variados —
--- incluindo vários com SLA já vencido, pra ver o indicador (bolinha
--- vermelha) funcionando na lista e no detalhe.
+-- Dados de demonstração do módulo de Gestão de Condomínio (versão
+-- simplificada, dez/2026). TODOS os dados são fictícios.
 --
--- Rode isso DEPOIS das migrations 0006 (catalogo_servicos) e 0007
--- (chamados_historico). Idempotente por nome/título — pode rodar mais de
--- uma vez sem duplicar linhas.
--- `psql "$DATABASE_URL" -f db/seeds/condominio_demo.sql`
+-- ATENÇÃO: este script APAGA os chamados, o histórico, as mensagens, os
+-- anexos, os comunicados, as torres e as unidades do condomínio e recria
+-- tudo do zero. Só mexe em tabelas do módulo de Condomínio — nada do
+-- sistema de Gestão de Riscos é tocado. Fornecedores, categorias e
+-- configurações são mantidos.
+--
+-- Cenário: condomínio com 3 blocos (1, 2 e 3), 5 andares, 10 apartamentos
+-- por andar, mais a cobertura do Bloco 3 — 151 unidades. Os moradores de
+-- teste do Clerk (scripts/seed-condominos.js) já usam esses rótulos
+-- ("Bloco 2, Apto 204"), então são ligados à unidade automaticamente.
+-- Chamados espalhados pelos últimos ~40 dias, com poucos atrasados.
+--
+-- Rode DEPOIS da migração 0042_condominio_simplificado.sql:
+--   psql "$DATABASE_URL" -f db/seeds/condominio_demo.sql
+-- (ou cole no SQL Editor do Neon).
 
--- =========================================================================
--- 1) Catálogo de Serviços
--- =========================================================================
+BEGIN;
 
-INSERT INTO catalogo_servicos (nome, categoria, urgencia, tipo, sla_horas, criado_por)
-SELECT * FROM (VALUES
-  ('Vazamento hidráulico',               'Hidráulica',            'Urgente', 'Problema', 4,   'seed'),
-  ('Entupimento de ralo ou esgoto',       'Hidráulica',            'Urgente', 'Problema', 6,   'seed'),
-  ('Infiltração / goteira',               'Hidráulica',            'Média',   'Problema', 24,  'seed'),
-  ('Queda de energia em área comum',      'Elétrica',              'Urgente', 'Problema', 2,   'seed'),
-  ('Lâmpada queimada em área comum',      'Elétrica',              'Baixa',   'Demanda',  72,  'seed'),
-  ('Portão da garagem com defeito',       'Portaria e Segurança',  'Urgente', 'Problema', 4,   'seed'),
-  ('Interfone sem funcionar',             'Portaria e Segurança',  'Média',   'Problema', 24,  'seed'),
-  ('Câmera de segurança fora do ar',      'Portaria e Segurança',  'Urgente', 'Problema', 8,   'seed'),
-  ('Elevador parado',                     'Elevadores',            'Urgente', 'Problema', 2,   'seed'),
-  ('Manutenção preventiva de elevador',   'Elevadores',            'Baixa',   'Demanda',  168, 'seed'),
-  ('Limpeza de área comum',               'Limpeza',               'Baixa',   'Demanda',  48,  'seed'),
-  ('Dedetização',                         'Limpeza',               'Baixa',   'Demanda',  168, 'seed'),
-  ('Poda de jardim / áreas verdes',       'Jardinagem',            'Baixa',   'Demanda',  120, 'seed'),
-  ('Manutenção da piscina',               'Lazer',                 'Média',   'Demanda',  48,  'seed'),
-  ('Equipamento da academia quebrado',    'Lazer',                 'Média',   'Problema', 48,  'seed'),
-  ('Barulho excessivo / perturbação',     'Convivência',           'Média',   'Problema', 24,  'seed'),
-  ('Pintura de área comum',               'Manutenção Predial',    'Baixa',   'Demanda',  240, 'seed')
-) AS v(nome, categoria, urgencia, tipo, sla_horas, criado_por)
-WHERE NOT EXISTS (SELECT 1 FROM catalogo_servicos cs WHERE cs.nome = v.nome);
+-- 1) Limpeza (sem CASCADE de propósito: se alguma tabela fora do módulo
+--    apontasse para estas, o comando falharia em vez de apagar o que não deve).
+TRUNCATE TABLE chamados_historico, mensagens, anexos, agendamentos, chamados,
+               comunicados_leituras, comunicados, cond_unidades, cond_torres
+RESTART IDENTITY;
 
--- =========================================================================
--- 2) Fornecedores
--- =========================================================================
+-- 2) Condomínio e prazos
+UPDATE cond_condominios
+SET nome = 'Pontões de Santo Agostinho', prazo_urgente_horas = 24, prazo_normal_dias = 7
+WHERE id = (SELECT min(id) FROM cond_condominios);
 
-INSERT INTO fornecedores (nome_fantasia, cnpj, categoria_servico, nome_contato, email, telefone, cadastrado_por)
-SELECT * FROM (VALUES
-  ('Hidro Express Manutenção',       '01.234.567/0001-00', 'Hidráulica',           'Anakin Encanador','contato@hidroexpress.example','(11) 4002-8899', 'seed'),
-  ('Elétrica Fiat Lux Manutenções',  '12.345.678/0001-01', 'Elétrica',             'Rex Antilles',    'contato@fiatlux.example',  '(11) 4002-8900', 'seed'),
-  ('Portas & Portões Coruscant',     '23.456.789/0001-02', 'Portaria e Segurança', 'Bail Organa',     'contato@coruscant.example','(11) 4002-8901', 'seed'),
-  ('Elevadores Skyrise Manutenção',  '34.567.890/0001-03', 'Elevadores',           'Lando Calrissian','contato@skyrise.example',  '(11) 4002-8902', 'seed'),
-  ('Jardim Verde Vida',              '45.678.901/0001-04', 'Jardinagem',           'Qui-Gon Jardin',  'contato@verdevida.example','(11) 4002-8903', 'seed'),
-  ('Limpa Tudo Serviços Gerais',     '56.789.012/0001-05', 'Limpeza',              'Shmi Skywalker',  'contato@limpatudo.example','(11) 4002-8904', 'seed')
-) AS v(nome_fantasia, cnpj, categoria_servico, nome_contato, email, telefone, cadastrado_por)
-WHERE NOT EXISTS (SELECT 1 FROM fornecedores f WHERE f.nome_fantasia = v.nome_fantasia);
+UPDATE fornecedores SET condominio_id = (SELECT min(id) FROM cond_condominios) WHERE condominio_id IS NULL;
 
--- =========================================================================
--- 3) Chamados — condôminos com nomes de Star Wars, status variados.
--- prazo_offset_horas negativo = prazo já passou (SLA vencido).
--- criado_offset_horas = quantas horas atrás o chamado foi aberto.
--- =========================================================================
+-- 3) Torres e unidades
+INSERT INTO cond_torres (condominio_id, nome, ordem)
+SELECT (SELECT min(id) FROM cond_condominios), 'Bloco ' || n, n FROM generate_series(1, 3) AS n;
 
+INSERT INTO cond_unidades (condominio_id, torre_id, nome)
+SELECT t.condominio_id, t.id, 'Apto ' || (andar * 100 + apto)
+FROM cond_torres t, generate_series(1, 5) AS andar, generate_series(1, 10) AS apto
+ORDER BY t.ordem, andar, apto;
+
+INSERT INTO cond_unidades (condominio_id, torre_id, nome)
+SELECT condominio_id, id, 'Cobertura' FROM cond_torres WHERE nome = 'Bloco 3';
+
+-- 4) Chamados
+-- idade_h: há quantas horas foi aberto; andamento_h / encerra_h: horas
+-- depois da abertura em que passou para Em andamento / foi encerrado.
+CREATE TEMP TABLE seed_chamados (
+  titulo text, descricao text, categoria text, urgencia text, status text,
+  email text, nome text, torre text, apto text, area_comum boolean, global boolean,
+  fornecedor text, idade_h numeric, andamento_h numeric, encerra_h numeric,
+  comentario_andamento text, comentario_final text
+) ON COMMIT DROP;
+
+INSERT INTO seed_chamados VALUES
+  ('Vazamento no teto da garagem G2', 'Água pingando perto das vagas 30 a 34, já formou poça.', 'Manutenção', 'Urgente', 'Em andamento', 'carlos.pereira@example.com', 'Carlos Pereira', 'Bloco 1', 'Apto 302', true, true, 'Hidro Express Manutenção', 10, 2, NULL, 'Hidro Express acionada, visita hoje às 15h.', NULL),
+  ('Interfone não toca', 'O interfone do apartamento não toca há 3 dias; só funciona da portaria para cá.', 'Portaria e Segurança', 'Normal', 'Aberto', 'larissa.souza@example.com', 'Larissa Souza', 'Bloco 3', 'Apto 102', false, false, NULL, 30, NULL, NULL, NULL, NULL),
+  ('Lâmpada queimada no hall do 4º andar', 'Lâmpada perto do elevador, Bloco 1.', 'Manutenção', 'Normal', 'Aberto', 'thiago.barbosa@example.com', 'Thiago Barbosa', 'Bloco 1', 'Apto 404', true, false, NULL, 50, NULL, NULL, NULL, NULL),
+  ('Portão da garagem travando', 'O portão para no meio do caminho e precisa ser empurrado.', 'Portaria e Segurança', 'Urgente', 'Em andamento', 'bruno.carvalho@example.com', 'Bruno Carvalho', 'Bloco 2', 'Apto 103', true, true, 'Portas & Portões Coruscant', 30, 3, NULL, 'Técnico veio, falta uma peça. Previsão de troca amanhã.', NULL),
+  ('Som alto depois das 22h', 'Música alta quase todas as noites no andar de cima.', 'Convivência e Barulho', 'Normal', 'Em andamento', 'camila.rodrigues@example.com', 'Camila Rodrigues', 'Bloco 2', 'Apto 207', false, false, NULL, 60, 12, NULL, 'Notificação entregue ao morador responsável.', NULL),
+  ('Infiltração na parede do quarto', 'Mancha de umidade crescendo na parede que dá para a fachada.', 'Manutenção', 'Normal', 'Em andamento', 'gustavo.ferreira@example.com', 'Gustavo Ferreira', 'Bloco 3', 'Apto 206', false, false, 'Hidro Express Manutenção', 200, 24, NULL, 'Vistoria feita; aguardando orçamento do reparo na fachada.', NULL),
+  ('Elevador social do Bloco 1 parado', 'Elevador parou no 3º andar, sem ninguém dentro.', 'Manutenção', 'Urgente', 'Concluído', 'fernanda.lima@example.com', 'Fernanda Lima', 'Bloco 1', 'Apto 105', true, true, 'Elevadores Skyrise Manutenção', 120, 1, 6, 'Empresa de elevadores acionada.', 'Placa substituída, elevador liberado.'),
+  ('Segunda via do boleto de condomínio', 'Não recebi o boleto deste mês por e-mail.', 'Administrativo', 'Normal', 'Concluído', 'patricia.oliveira@example.com', 'Patrícia Oliveira', 'Bloco 1', 'Apto 310', false, false, NULL, 96, 4, 20, NULL, 'Boleto reenviado para o e-mail cadastrado.'),
+  ('Hall de entrada sujo após mudança', 'Muita poeira e restos de papelão no hall do Bloco 2.', 'Limpeza', 'Normal', 'Concluído', 'eduardo.martins@example.com', 'Eduardo Martins', 'Bloco 2', 'Apto 309', true, false, NULL, 72, 2, 8, NULL, 'Limpeza feita pela zeladoria.'),
+  ('Câmera do portão de pedestres sem imagem', 'A câmera aparece com tela preta no monitor da portaria.', 'Portaria e Segurança', 'Urgente', 'Concluído', 'roberto.almeida@example.com', 'Roberto Almeida', 'Bloco 3', 'Apto 110', true, false, 'Portas & Portões Coruscant', 400, 2, 30, 'Fornecedor acionado.', 'Fonte da câmera trocada.'),
+  ('Cheiro de gás no corredor', 'Cheiro forte de gás no corredor do 3º andar, Bloco 3.', 'Portaria e Segurança', 'Urgente', 'Concluído', 'beatriz.gomes@example.com', 'Beatriz Gomes', 'Bloco 3', 'Apto 308', true, true, NULL, 700, 0.5, 3, 'Registro geral fechado e moradores avisados.', 'Vazamento no registro do Apto 305 corrigido pela concessionária.'),
+  ('Barulho de obra fora do horário', 'Furadeira às 19h de um sábado.', 'Convivência e Barulho', 'Normal', 'Cancelado', 'andre.santos@example.com', 'André Santos', 'Bloco 1', 'Apto 208', false, false, NULL, 300, NULL, 20, NULL, 'O vizinho já parou; conversamos pessoalmente.'),
+  ('Dedetização das áreas comuns', 'Pedido de rotina — baratas na garagem.', 'Limpeza', 'Normal', 'Aberto', 'juliana.costa@example.com', 'Juliana Costa', 'Bloco 2', 'Apto 204', true, false, NULL, 20, NULL, NULL, NULL, NULL),
+  ('Vaga de garagem ocupada por visitante', 'Carro de visitante parado na minha vaga desde ontem.', 'Convivência e Barulho', 'Normal', 'Concluído', 'vanessa.ribeiro@example.com', 'Vanessa Ribeiro', 'Bloco 2', 'Apto 406', false, false, NULL, 150, 3, 26, 'Portaria tentando localizar o dono do carro.', 'Carro retirado; visitante orientado.'),
+  ('Ralo da área de serviço entupido', 'Água volta pelo ralo quando a máquina de lavar esvazia.', 'Manutenção', 'Urgente', 'Concluído', 'mariana.silva@example.com', 'Mariana Silva', 'Bloco 1', 'Apto 501', false, false, 'Hidro Express Manutenção', 240, 2, 12, 'Desentupidora agendada.', 'Coluna desobstruída.'),
+  ('Queda de energia no Bloco 2', 'Sem luz nas áreas comuns do Bloco 2.', 'Manutenção', 'Urgente', 'Concluído', 'bruno.carvalho@example.com', 'Bruno Carvalho', 'Bloco 2', 'Apto 103', true, true, 'Elétrica Fiat Lux Manutenções', 900, 0.5, 5, 'Eletricista a caminho.', 'Disjuntor geral substituído.'),
+  ('Chave reserva do salão de festas', 'Preciso retirar a chave do salão para sábado.', 'Administrativo', 'Normal', 'Concluído', 'thiago.barbosa@example.com', 'Thiago Barbosa', 'Bloco 1', 'Apto 404', false, false, NULL, 500, 5, 30, NULL, 'Chave entregue na portaria mediante assinatura.'),
+  ('Jardim da entrada precisa de poda', 'Arbustos tampando a visão do portão.', 'Manutenção', 'Normal', 'Concluído', 'larissa.souza@example.com', 'Larissa Souza', 'Bloco 3', 'Apto 102', true, false, 'Jardim Verde Vida', 800, 24, 200, 'Poda agendada com o jardineiro.', 'Poda realizada.'),
+  ('Lixeira do Bloco 3 transbordando', 'Lixo acumulado no fim de semana.', 'Limpeza', 'Normal', 'Concluído', 'gustavo.ferreira@example.com', 'Gustavo Ferreira', 'Bloco 3', 'Apto 206', true, false, NULL, 600, 3, 10, NULL, 'Coleta extra feita e horário de recolhimento reforçado.'),
+  ('Atualizar cadastro de moradores', 'Novo morador no apartamento.', 'Administrativo', 'Normal', 'Cancelado', 'fernanda.lima@example.com', 'Fernanda Lima', 'Bloco 1', 'Apto 105', false, false, NULL, 1000, NULL, 48, NULL, 'Aberto em duplicidade com outro chamado.'),
+  ('Torneira do jardim vazando', 'Torneira perto do playground não fecha totalmente.', 'Manutenção', 'Normal', 'Aberto', 'eduardo.martins@example.com', 'Eduardo Martins', 'Bloco 2', 'Apto 309', true, false, NULL, 5, NULL, NULL, NULL, NULL),
+  ('Portão de pedestres não fecha sozinho', 'A mola do portão de pedestres parece fraca.', 'Portaria e Segurança', 'Normal', 'Aberto', 'patricia.oliveira@example.com', 'Patrícia Oliveira', 'Bloco 1', 'Apto 310', true, false, NULL, 190, NULL, NULL, NULL, NULL),
+  ('Cachorro latindo o dia todo', 'Cachorro do vizinho late o dia inteiro quando os donos saem.', 'Convivência e Barulho', 'Normal', 'Concluído', 'beatriz.gomes@example.com', 'Beatriz Gomes', 'Bloco 3', 'Apto 308', false, false, NULL, 350, 10, 72, 'Carta enviada ao morador.', 'Morador contratou passeador; situação resolvida.'),
+  ('Pintura descascando na escada', 'Escada do Bloco 3, entre o 1º e o 2º andar.', 'Manutenção', 'Normal', 'Em andamento', 'roberto.almeida@example.com', 'Roberto Almeida', 'Bloco 3', 'Apto 110', true, false, NULL, 100, 30, NULL, 'Incluído no orçamento de pintura do mês.', NULL),
+  ('Vazamento sob a pia da cozinha', 'Água acumulando no armário da pia.', 'Manutenção', 'Urgente', 'Em andamento', 'tavaresrodrigo@gmail.com', 'Rodrigo Tavares', 'Bloco 1', 'Apto 101', false, false, 'Hidro Express Manutenção', 6, 1, NULL, 'Encanador chega às 14h.', NULL),
+  ('Cópia da ata da última assembleia', 'Preciso da ata assinada para o banco.', 'Administrativo', 'Normal', 'Concluído', 'tavaresrodrigo@gmail.com', 'Rodrigo Tavares', 'Bloco 1', 'Apto 101', false, false, NULL, 300, 5, 40, NULL, 'Ata enviada por e-mail.'),
+  ('Furadeira no domingo de manhã', 'Barulho de obra às 8h de domingo.', 'Convivência e Barulho', 'Normal', 'Aberto', 'tavaresrodrigo@gmail.com', 'Rodrigo Tavares', 'Bloco 1', 'Apto 101', false, false, NULL, 26, NULL, NULL, NULL, NULL);
+
+WITH cfg AS (
+  SELECT id, prazo_urgente_horas, prazo_normal_dias FROM cond_condominios ORDER BY id LIMIT 1
+),
+base AS (
+  SELECT s.*, now() - make_interval(secs => s.idade_h * 3600) AS criado
+  FROM seed_chamados s
+)
 INSERT INTO chamados (
-  titulo, descricao, tipo_id, urgencia, status, prazo_sla, global,
-  aberto_por_email, aberto_por_nome, aberto_por_unidade, fornecedor_id, criado_em
+  condominio_id, titulo, descricao, categoria_id, urgencia, status, prazo_sla, global,
+  unidade_id, area_comum, aberto_por_email, aberto_por_nome, aberto_por_unidade,
+  fornecedor_id, criado_em, atualizado_em, justificativa_ultima_movimentacao, sla_alerta_prazo, sla_alerta_em
 )
 SELECT
-  v.titulo, v.descricao, s.id, s.urgencia, v.status,
-  now() + (v.prazo_offset_horas * interval '1 hour'),
-  v.global, v.aberto_email, v.aberto_nome, v.aberto_unidade, f.id,
-  now() - (v.criado_offset_horas * interval '1 hour')
-FROM (VALUES
-  ('Vazamento forte embaixo da pia',        'Água acumulando no chão da cozinha, já molhou o rodapé.',              'Vazamento hidráulico',             'Em andamento',       -36, false, 'luke.skywalker@tatooine.example',   'Luke Skywalker',   'Bloco 1, Apto 101', 'Hidro Express Manutenção', 72),
-  ('Interfone não toca',                    'Interfone do apartamento não toca há 3 dias, só do porteiro.',          'Interfone sem funcionar',           'Novo',                20, false, 'leia.organa@alderaan.example',      'Leia Organa',      'Bloco 1, Apto 203', NULL,                        6),
-  ('Portão da garagem não abre',            'Portão não responde ao controle, só no manual mesmo assim trava.',      'Portão da garagem com defeito',     'Aguardando fornecedor', -20, true,  'han.solo@corellia.example',         'Han Solo',         'Bloco 2, Apto 305', 'Portas & Portões Coruscant', 50),
-  ('Energia caiu no corredor do 4º andar',  'Luzes do corredor do 4º andar apagaram ontem à noite.',                 'Queda de energia em área comum',    'Resolvido',            -80, true,  'chewbacca@kashyyyk.example',        'Chewbacca',        'Bloco 2, Apto 410', 'Elétrica Fiat Lux Manutenções', 96),
-  ('Mancha de umidade no teto da sala',     'Mancha crescendo no teto, parece vir do apartamento de cima.',          'Infiltração / goteira',             'Em andamento',          18, false, 'obiwan.kenobi@stewjon.example',     'Obi-Wan Kenobi',   'Bloco 3, Cobertura', NULL,                        30),
-  ('Elevador social parado',                'Elevador parou entre o 2º e 3º andar, luz de emergência acesa.',        'Elevador parado',                   'Paralisado',           -10, true,  'yoda@dagobah.example',              'Yoda',             'Bloco 1, Apto 102', 'Elevadores Skyrise Manutenção', 15),
-  ('Hall de entrada sujo',                  'Lixo acumulado perto da portaria desde o fim de semana.',               'Limpeza de área comum',             'Novo',                 40, false, 'padme.amidala@naboo.example',       'Padmé Amidala',    'Bloco 2, Apto 201', NULL,                        4),
-  ('Esteira da academia não liga',          'Esteira não liga mais, painel sem luz nenhuma.',                        'Equipamento da academia quebrado',  'Em andamento',          36, false, 'lando.calrissian@socorro.example',  'Lando Calrissian', 'Bloco 3, Apto 305', NULL,                        20),
-  ('Festa com som alto de madrugada',       'Som alto depois da meia-noite no apartamento vizinho, de novo.',        'Barulho excessivo / perturbação',   'Reaberto',             -15, false, 'rey.skywalker@jakku.example',       'Rey Skywalker',    'Bloco 1, Apto 304', NULL,                        90),
-  ('Câmera da garagem sem gravar',          'Câmera da garagem 2 está sem gravar desde terça-feira.',                'Câmera de segurança fora do ar',    'Aguardando fornecedor', -5,  true,  'finn.fn2187@jakku.example',         'Finn',             'Bloco 2, Apto 108', 'Portas & Portões Coruscant', 40),
-  ('Água da piscina turva',                 'Piscina com água turva, parece que o filtro parou.',                    'Manutenção da piscina',             'Novo',                 44, false, 'poe.dameron@yavin.example',         'Poe Dameron',      'Bloco 3, Apto 220', NULL,                        3),
-  ('Lâmpada do corredor queimada',          'Lâmpada do corredor do 5º andar, perto da escada, queimou.',            'Lâmpada queimada em área comum',    'Cancelado',             60, false, 'mace.windu@haruun-kal.example',     'Mace Windu',       'Bloco 1, Apto 405', NULL,                        100),
-  ('Solicitação de dedetização trimestral', 'Pedido de rotina — dedetização trimestral das áreas comuns.',           'Dedetização',                       'Novo',                160, false, 'ahsoka.tano@shili.example',         'Ahsoka Tano',      'Bloco 2, Apto 112', NULL,                        2),
-  ('Ralo do banheiro de serviço entupido',  'Ralo entupido, água não escoa, começando a feder.',                     'Entupimento de ralo ou esgoto',     'Em andamento',          -8, false, 'din.djarin@mandalore.example',      'Din Djarin',       'Bloco 3, Apto 115', 'Hidro Express Manutenção', 25)
-) AS v(titulo, descricao, servico_nome, status, prazo_offset_horas, global, aberto_email, aberto_nome, aberto_unidade, fornecedor_nome, criado_offset_horas)
-JOIN catalogo_servicos s ON s.nome = v.servico_nome
-LEFT JOIN fornecedores f ON f.nome_fantasia = v.fornecedor_nome
-WHERE NOT EXISTS (SELECT 1 FROM chamados c WHERE c.titulo = v.titulo);
+  cfg.id, b.titulo, b.descricao, cat.id, b.urgencia, b.status,
+  b.criado + CASE WHEN b.urgencia = 'Urgente' THEN make_interval(hours => cfg.prazo_urgente_horas)
+                  ELSE make_interval(days => cfg.prazo_normal_dias) END,
+  b.global,
+  CASE WHEN b.area_comum THEN NULL ELSE u.id END,
+  b.area_comum, b.email, b.nome, b.torre || ', ' || b.apto,
+  f.id, b.criado,
+  b.criado + make_interval(secs => COALESCE(b.encerra_h, b.andamento_h, 0) * 3600),
+  COALESCE(b.comentario_final, b.comentario_andamento),
+  -- Atrasos da demonstração não disparam e-mail aos conselheiros.
+  b.criado + CASE WHEN b.urgencia = 'Urgente' THEN make_interval(hours => cfg.prazo_urgente_horas)
+                  ELSE make_interval(days => cfg.prazo_normal_dias) END,
+  now()
+FROM base b
+CROSS JOIN cfg
+JOIN cond_categorias cat ON cat.condominio_id = cfg.id AND cat.nome = b.categoria
+LEFT JOIN cond_torres t ON t.condominio_id = cfg.id AND t.nome = b.torre
+LEFT JOIN cond_unidades u ON u.torre_id = t.id AND u.nome = b.apto
+LEFT JOIN fornecedores f ON f.nome_fantasia = b.fornecedor
+ORDER BY b.criado;
 
--- =========================================================================
--- 4) Histórico — pelo menos a abertura de cada chamado, e uma movimentação
--- a mais pra quem já saiu do status "Novo".
--- =========================================================================
+-- 5) Histórico: abertura, início do atendimento e encerramento.
+INSERT INTO chamados_historico (chamado_id, status_anterior, status_novo, autor_email, autor_nome, criado_em)
+SELECT id, NULL, 'Aberto', aberto_por_email, aberto_por_nome, criado_em FROM chamados;
 
 INSERT INTO chamados_historico (chamado_id, status_anterior, status_novo, justificativa, fornecedor_id, global, autor_email, autor_nome, criado_em)
-SELECT c.id, v.status_anterior, v.status_novo, v.justificativa, f.id, v.global, v.autor_email, v.autor_nome,
-       now() - (v.criado_offset_horas * interval '1 hour')
+SELECT c.id, 'Aberto', 'Em andamento', s.comentario_andamento, c.fornecedor_id, c.global,
+       'tavaresrodrigo@gmail.com', 'Rodrigo Tavares', c.criado_em + make_interval(secs => s.andamento_h * 3600)
+FROM chamados c JOIN seed_chamados s ON s.titulo = c.titulo
+WHERE s.andamento_h IS NOT NULL;
+
+INSERT INTO chamados_historico (chamado_id, status_anterior, status_novo, justificativa, fornecedor_id, global, autor_email, autor_nome, criado_em)
+SELECT c.id, CASE WHEN s.andamento_h IS NULL THEN 'Aberto' ELSE 'Em andamento' END, c.status, s.comentario_final,
+       c.fornecedor_id, c.global,
+       CASE WHEN c.status = 'Cancelado' THEN c.aberto_por_email ELSE 'tavaresrodrigo@gmail.com' END,
+       CASE WHEN c.status = 'Cancelado' THEN c.aberto_por_nome ELSE 'Rodrigo Tavares' END,
+       c.criado_em + make_interval(secs => s.encerra_h * 3600)
+FROM chamados c JOIN seed_chamados s ON s.titulo = c.titulo
+WHERE s.encerra_h IS NOT NULL;
+
+-- 6) Algumas mensagens
+INSERT INTO mensagens (chamado_id, autor_email, autor_nome, texto, visivel_condomino, criado_em)
+SELECT c.id, v.email, v.nome, v.texto, v.visivel, c.criado_em + make_interval(secs => v.depois_h * 3600)
 FROM (VALUES
-  -- Vazamento forte embaixo da pia
-  ('Vazamento forte embaixo da pia',        NULL,            'Novo',                 NULL,                                                                NULL,                        false, 'luke.skywalker@tatooine.example', 'Luke Skywalker',     72),
-  ('Vazamento forte embaixo da pia',        'Novo',          'Em andamento',         'Fornecedor acionado, visita agendada.',                            'Hidro Express Manutenção', false, 'sindico@condominio.demo',         'Síndico (Admin)',   48),
-  -- Portão da garagem não abre
-  ('Portão da garagem não abre',            NULL,            'Novo',                 NULL,                                                                NULL,                        true,  'han.solo@corellia.example',       'Han Solo',           50),
-  ('Portão da garagem não abre',            'Novo',          'Aguardando fornecedor','Peça do motor precisa ser trocada, fornecedor vai trazer amanhã.', 'Portas & Portões Coruscant', true,  'sindico@condominio.demo',         'Síndico (Admin)',   30),
-  -- Energia caiu no corredor do 4º andar (resolvido)
-  ('Energia caiu no corredor do 4º andar',  NULL,            'Novo',                 NULL,                                                                NULL,                        true,  'chewbacca@kashyyyk.example',      'Chewbacca',          96),
-  ('Energia caiu no corredor do 4º andar',  'Novo',          'Em andamento',         'Eletricista a caminho.',                                           'Elétrica Fiat Lux Manutenções', true, 'sindico@condominio.demo',      'Síndico (Admin)',   90),
-  ('Energia caiu no corredor do 4º andar',  'Em andamento',  'Resolvido',            'Disjuntor trocado, energia normalizada.',                          'Elétrica Fiat Lux Manutenções', true, 'sindico@condominio.demo',      'Síndico (Admin)',   85),
-  -- Mancha de umidade no teto da sala
-  ('Mancha de umidade no teto da sala',     NULL,            'Novo',                 NULL,                                                                NULL,                        false, 'obiwan.kenobi@stewjon.example',   'Obi-Wan Kenobi',     30),
-  ('Mancha de umidade no teto da sala',     'Novo',          'Em andamento',         'Síndico foi verificar a origem com o condômino do andar de cima.', NULL,                       false, 'sindico@condominio.demo',         'Síndico (Admin)',   22),
-  -- Elevador social parado
-  ('Elevador social parado',                NULL,            'Novo',                 NULL,                                                                NULL,                        true,  'yoda@dagobah.example',            'Yoda',               15),
-  ('Elevador social parado',                'Novo',          'Paralisado',           'Aguardando peça de reposição — fornecedor sem previsão exata.',   'Elevadores Skyrise Manutenção', true, 'sindico@condominio.demo',      'Síndico (Admin)',   10),
-  -- Esteira da academia não liga
-  ('Esteira da academia não liga',          NULL,            'Novo',                 NULL,                                                                NULL,                        false, 'lando.calrissian@socorro.example','Lando Calrissian',   20),
-  ('Esteira da academia não liga',          'Novo',          'Em andamento',         'Técnico avaliará se é problema elétrico ou da placa do equipamento.', NULL,                     false, 'sindico@condominio.demo',      'Síndico (Admin)',   12),
-  -- Festa com som alto de madrugada (reaberto)
-  ('Festa com som alto de madrugada',       NULL,            'Novo',                 NULL,                                                                NULL,                        false, 'rey.skywalker@jakku.example',     'Rey Skywalker',      90),
-  ('Festa com som alto de madrugada',       'Novo',          'Resolvido',            'Conversamos com o morador, ele se comprometeu a reduzir o volume.', NULL,                       false, 'sindico@condominio.demo',         'Síndico (Admin)',   60),
-  ('Festa com som alto de madrugada',       'Resolvido',     'Reaberto',             'Reincidência — som alto de novo no mesmo apartamento.',            NULL,                        false, 'rey.skywalker@jakku.example',     'Rey Skywalker',      16),
-  -- Câmera da garagem sem gravar
-  ('Câmera da garagem sem gravar',          NULL,            'Novo',                 NULL,                                                                NULL,                        true,  'finn.fn2187@jakku.example',       'Finn',               40),
-  ('Câmera da garagem sem gravar',          'Novo',          'Aguardando fornecedor','Técnico identificou problema no cabeamento, aguardando peça.',    'Portas & Portões Coruscant', true,  'sindico@condominio.demo',         'Síndico (Admin)',   18),
-  -- Lâmpada do corredor queimada (cancelado)
-  ('Lâmpada do corredor queimada',          NULL,            'Novo',                 NULL,                                                                NULL,                        false, 'mace.windu@haruun-kal.example',   'Mace Windu',         100),
-  ('Lâmpada do corredor queimada',          'Novo',          'Cancelado',            'Zelador já havia trocado a lâmpada antes do chamado ser aberto.', NULL,                        false, 'sindico@condominio.demo',         'Síndico (Admin)',   95),
-  -- Ralo do banheiro de serviço entupido
-  ('Ralo do banheiro de serviço entupido',  NULL,            'Novo',                 NULL,                                                                NULL,                        false, 'din.djarin@mandalore.example',    'Din Djarin',         25),
-  ('Ralo do banheiro de serviço entupido',  'Novo',          'Em andamento',         'Fornecedor de hidráulica acionado, aguardando confirmação de data.', 'Hidro Express Manutenção', false, 'sindico@condominio.demo',      'Síndico (Admin)',   18)
-) AS v(titulo, status_anterior, status_novo, justificativa, fornecedor_nome, global, autor_email, autor_nome, criado_offset_horas)
-JOIN chamados c ON c.titulo = v.titulo
-LEFT JOIN fornecedores f ON f.nome_fantasia = v.fornecedor_nome
-WHERE NOT EXISTS (
-  SELECT 1 FROM chamados_historico h
-  WHERE h.chamado_id = c.id
-    AND h.status_novo = v.status_novo
-    AND coalesce(h.status_anterior, '') = coalesce(v.status_anterior, '')
-);
+  ('Portão da garagem travando', 'bruno.carvalho@example.com', 'Bruno Carvalho', 'Hoje de manhã travou de novo com carro saindo.', true, 20),
+  ('Portão da garagem travando', 'tavaresrodrigo@gmail.com', 'Rodrigo Tavares', 'Obrigado pelo aviso. A peça chega amanhã cedo.', true, 22),
+  ('Infiltração na parede do quarto', 'roberto.almeida@example.com', 'Roberto Almeida', 'Síndico, este já passou do prazo. Podemos aprovar o orçamento na próxima reunião do conselho?', false, 180),
+  ('Som alto depois das 22h', 'camila.rodrigues@example.com', 'Camila Rodrigues', 'Ontem melhorou bastante, obrigada.', true, 50)
+) AS v(titulo, email, nome, texto, visivel, depois_h)
+JOIN chamados c ON c.titulo = v.titulo;
+
+-- 7) Comunicados
+INSERT INTO comunicados (condominio_id, titulo, corpo, categoria, fixado, autor_email, autor_nome, criado_em)
+SELECT (SELECT min(id) FROM cond_condominios), v.titulo, v.corpo, v.categoria, v.fixado,
+       'tavaresrodrigo@gmail.com', v.autor, now() - make_interval(days => v.dias)
+FROM (VALUES
+  ('Assembleia geral ordinária em 15/12', 'Convocamos todos os condôminos para a assembleia no salão de festas, às 19h30 (2ª chamada às 20h). Pauta: prestação de contas, previsão orçamentária 2027 e regulamento do salão de festas.', 'Administração', true, 'Síndico', 3),
+  ('Interrupção de água na quinta-feira', 'A Copasa fará manutenção na rede e o abastecimento ficará suspenso das 9h às 14h. As caixas d''água serão cheias na véspera.', 'Manutenção', false, 'Administração', 5),
+  ('Pintura das escadas do Bloco 3', 'A partir da próxima semana, as escadas do Bloco 3 serão pintadas, um andar por dia. Evite encostar nas paredes durante a secagem.', 'Manutenção', false, 'Síndico', 8),
+  ('Feira de troca de livros no playground', 'No sábado, das 10h às 12h, traga livros que você já leu e troque com os vizinhos.', 'Comunidade', false, 'Conselho', 12),
+  ('Achados e perdidos: chave com chaveiro azul', 'Foi encontrada uma chave com chaveiro azul perto do bicicletário. Retirar na portaria com identificação.', 'Comunidade', false, 'Portaria', 20)
+) AS v(titulo, corpo, categoria, fixado, autor, dias);
+
+COMMIT;

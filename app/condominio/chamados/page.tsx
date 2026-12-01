@@ -4,6 +4,14 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import Footer from "@/components/Footer";
 import cs from "../condominio.module.css";
+import {
+  ORDEM_URGENCIA,
+  STATUS_CHAMADO,
+  URGENCIAS,
+  estaAtrasado,
+  estaEncerrado,
+  tempoDesde,
+} from "@/lib/condominioRegras";
 
 type ChamadoLinha = {
   id: number;
@@ -12,10 +20,12 @@ type ChamadoLinha = {
   urgencia: string | null;
   prazo_sla: string | null;
   global: boolean;
+  area_comum: boolean;
   aberto_por_nome: string;
   aberto_por_unidade: string | null;
   criado_em: string;
-  servico: string | null;
+  categoria: string | null;
+  torre: string | null;
   fornecedor: string | null;
   descricao: string | null;
 };
@@ -25,14 +35,19 @@ function normalizar(texto: string): string {
   return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
+function local(c: ChamadoLinha): string {
+  if (c.area_comum) return "Área comum";
+  return c.aberto_por_unidade || "—";
+}
+
 // Todas as palavras digitadas precisam aparecer em algum campo do chamado;
 // números precisam bater por inteiro.
 function correspondeBusca(c: ChamadoLinha, termos: string[]): boolean {
   if (termos.length === 0) return true;
   const alvo = normalizar(
     [
-      `#${c.id}`, c.titulo, c.descricao, c.servico, c.status, c.urgencia,
-      c.aberto_por_nome, c.aberto_por_unidade, c.fornecedor,
+      `#${c.id}`, c.titulo, c.descricao, c.categoria, c.status, c.urgencia,
+      c.aberto_por_nome, local(c), c.fornecedor,
     ].filter(Boolean).join(" ")
   );
   return termos.every((t) =>
@@ -43,44 +58,15 @@ function correspondeBusca(c: ChamadoLinha, termos: string[]): boolean {
 }
 
 function classeStatus(status: string): string {
-  if (status === "Resolvido") return "status-resolved";
-  if (status === "Novo" || status === "Reaberto") return "status-identified";
+  if (status === "Concluído") return "status-resolved";
   if (status === "Cancelado") return "status-pending";
   return "status-identified";
 }
 
 function classeUrgencia(urgencia: string | null): string {
   if (urgencia === "Urgente") return "badge badge-critico";
-  if (urgencia === "Média") return "badge badge-medio";
-  if (urgencia === "Baixa") return "badge badge-baixo";
+  if (urgencia === "Normal") return "badge badge-baixo";
   return "";
-}
-
-function slaVencido(prazo: string | null, status: string): boolean {
-  if (!prazo || status === "Resolvido" || status === "Cancelado") return false;
-  return new Date(prazo) < new Date();
-}
-
-function formatDataHora(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-}
-
-// Ordem de prioridade para a ordenação da lista — mais urgente / mais
-// perto do vencimento / mais "precisa de atenção" primeiro.
-const ORDEM_URGENCIA: Record<string, number> = { "Urgente": 0, "Média": 1, "Baixa": 2 };
-const ORDEM_STATUS: Record<string, number> = {
-  "Novo": 0,
-  "Reaberto": 1,
-  "Em andamento": 2,
-  "Aguardando fornecedor": 3,
-  "Paralisado": 4,
-  "Resolvido": 5,
-  "Cancelado": 6,
-};
-
-function encerrado(status: string): boolean {
-  return status === "Resolvido" || status === "Cancelado";
 }
 
 function valorUrgencia(c: ChamadoLinha): number {
@@ -91,72 +77,45 @@ function valorPrazo(c: ChamadoLinha): number {
   return c.prazo_sla ? new Date(c.prazo_sla).getTime() : Infinity;
 }
 
-function valorStatus(c: ChamadoLinha): number {
-  return ORDEM_STATUS[c.status] ?? 99;
-}
-
 function valorCriado(c: ChamadoLinha): number {
   return new Date(c.criado_em).getTime();
 }
 
 // Filtros rápidos por situação do chamado.
-type Situacao = "todos" | "abertos" | "vencidos" | "encerrados";
+type Situacao = "todos" | "abertos" | "atrasados" | "encerrados";
 const OPCOES_SITUACAO: { valor: Situacao; rotulo: string }[] = [
-  { valor: "todos", rotulo: "Todos" },
   { valor: "abertos", rotulo: "Em aberto" },
-  { valor: "vencidos", rotulo: "Prazo vencido" },
+  { valor: "atrasados", rotulo: "Atrasados" },
   { valor: "encerrados", rotulo: "Encerrados" },
+  { valor: "todos", rotulo: "Todos" },
 ];
 
 function correspondeSituacao(c: ChamadoLinha, situacao: Situacao): boolean {
-  if (situacao === "abertos") return !encerrado(c.status);
-  if (situacao === "vencidos") return slaVencido(c.prazo_sla, c.status);
-  if (situacao === "encerrados") return encerrado(c.status);
+  if (situacao === "abertos") return !estaEncerrado(c.status);
+  if (situacao === "atrasados") return estaAtrasado(c.prazo_sla, c.status);
+  if (situacao === "encerrados") return estaEncerrado(c.status);
   return true;
 }
 
 const POR_PAGINA = 25;
 
-type Ordenacao = "padrao" | "prazo" | "urgencia" | "status" | "recentes" | "antigos";
+type Ordenacao = "padrao" | "recentes" | "antigos";
 
 const OPCOES_ORDENACAO: { valor: Ordenacao; rotulo: string }[] = [
-  { valor: "padrao", rotulo: "Padrão (urgência, prazo e status)" },
-  { valor: "prazo", rotulo: "Prazo SLA — mais próximo primeiro" },
-  { valor: "urgencia", rotulo: "Urgência" },
-  { valor: "status", rotulo: "Status" },
+  { valor: "padrao", rotulo: "Precisam de atenção primeiro" },
   { valor: "recentes", rotulo: "Mais recentes primeiro" },
   { valor: "antigos", rotulo: "Mais antigos primeiro" },
 ];
 
-function compararPorCriterio(a: ChamadoLinha, b: ChamadoLinha, ordenacao: Ordenacao): number {
-  switch (ordenacao) {
-    case "prazo":
-      return valorPrazo(a) - valorPrazo(b) || valorUrgencia(a) - valorUrgencia(b);
-    case "urgencia":
-      return valorUrgencia(a) - valorUrgencia(b) || valorPrazo(a) - valorPrazo(b);
-    case "status":
-      return valorStatus(a) - valorStatus(b) || valorPrazo(a) - valorPrazo(b);
-    case "recentes":
-      return valorCriado(b) - valorCriado(a);
-    case "antigos":
-      return valorCriado(a) - valorCriado(b);
-    case "padrao":
-    default:
-      return (
-        valorUrgencia(a) - valorUrgencia(b) ||
-        valorPrazo(a) - valorPrazo(b) ||
-        valorStatus(a) - valorStatus(b)
-      );
-  }
-}
-
 function compararChamados(a: ChamadoLinha, b: ChamadoLinha, ordenacao: Ordenacao): number {
   // Encerrados sempre vão para o fim da fila, qualquer que seja o critério escolhido.
-  const encA = encerrado(a.status) ? 1 : 0;
-  const encB = encerrado(b.status) ? 1 : 0;
+  const encA = estaEncerrado(a.status) ? 1 : 0;
+  const encB = estaEncerrado(b.status) ? 1 : 0;
   if (encA !== encB) return encA - encB;
-
-  return compararPorCriterio(a, b, ordenacao);
+  if (ordenacao === "recentes") return valorCriado(b) - valorCriado(a);
+  if (ordenacao === "antigos") return valorCriado(a) - valorCriado(b);
+  // Padrão: urgentes primeiro, depois o prazo mais próximo (ou mais vencido).
+  return valorUrgencia(a) - valorUrgencia(b) || valorPrazo(a) - valorPrazo(b);
 }
 
 function IconeGlobo() {
@@ -189,6 +148,9 @@ export default function Chamados() {
   const [situacao, setSituacao] = useState<Situacao>("abertos");
   const [urgenciaFiltro, setUrgenciaFiltro] = useState("");
   const [statusFiltro, setStatusFiltro] = useState("");
+  const [categoriaFiltro, setCategoriaFiltro] = useState("");
+  const [torreFiltro, setTorreFiltro] = useState("");
+  const [variasTorres, setVariasTorres] = useState(false);
   const [pagina, setPagina] = useState(1);
 
   useEffect(() => {
@@ -198,6 +160,7 @@ export default function Chamados() {
         if (d.error) throw new Error(d.error);
         setChamados(d.chamados || []);
         setPerfil(d.perfil || null);
+        setVariasTorres(Boolean(d.variasTorres));
       })
       .catch((e) => setErro(e.message || "Erro ao carregar chamados."))
       .finally(() => setCarregando(false));
@@ -213,9 +176,12 @@ export default function Chamados() {
       .filter((c) => correspondeSituacao(c, situacao))
       .filter((c) => !urgenciaFiltro || c.urgencia === urgenciaFiltro)
       .filter((c) => !statusFiltro || c.status === statusFiltro)
+      .filter((c) => !categoriaFiltro || c.categoria === categoriaFiltro)
+      .filter((c) => !torreFiltro || (torreFiltro === "__area_comum" ? c.area_comum : !c.area_comum && c.torre === torreFiltro))
       .sort((a, b) => compararChamados(a, b, ordenacao));
-  }, [chamados, ordenacao, busca, situacao, urgenciaFiltro, statusFiltro]);
-  const filtrando = busca.trim().length > 0 || situacao !== "todos" || !!urgenciaFiltro || !!statusFiltro;
+  }, [chamados, ordenacao, busca, situacao, urgenciaFiltro, statusFiltro, categoriaFiltro, torreFiltro]);
+  const filtrando =
+    busca.trim().length > 0 || situacao !== "todos" || !!urgenciaFiltro || !!statusFiltro || !!categoriaFiltro || !!torreFiltro;
 
   // Contagem de cada filtro rápido (considerando só a busca por texto).
   const contagemSituacao = useMemo(() => {
@@ -226,15 +192,19 @@ export default function Chamados() {
     ) as Record<Situacao, number>;
   }, [chamados, busca]);
 
-  const statusDisponiveis = useMemo(
-    () => Object.keys(ORDEM_STATUS).filter((st) => chamados.some((c) => c.status === st)),
+  const categoriasDisponiveis = useMemo(
+    () => Array.from(new Set(chamados.map((c) => c.categoria).filter((x): x is string => !!x))).sort((a, b) => a.localeCompare(b, "pt-BR")),
+    [chamados]
+  );
+  const torresDisponiveis = useMemo(
+    () => Array.from(new Set(chamados.map((c) => c.torre).filter((x): x is string => !!x))).sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true })),
     [chamados]
   );
 
   // Qualquer mudança de filtro, busca ou ordenação volta para a página 1.
   useEffect(() => {
     setPagina(1);
-  }, [busca, situacao, urgenciaFiltro, statusFiltro, ordenacao]);
+  }, [busca, situacao, urgenciaFiltro, statusFiltro, categoriaFiltro, torreFiltro, ordenacao]);
 
   const totalPaginas = Math.max(1, Math.ceil(chamadosOrdenados.length / POR_PAGINA));
   const paginaAtual = Math.min(pagina, totalPaginas);
@@ -245,6 +215,8 @@ export default function Chamados() {
     setSituacao("todos");
     setUrgenciaFiltro("");
     setStatusFiltro("");
+    setCategoriaFiltro("");
+    setTorreFiltro("");
   }
 
   return (
@@ -255,7 +227,7 @@ export default function Chamados() {
           <h1>Chamados</h1>
           <p className="lede">
             {gerente
-              ? "Todos os chamados abertos no condomínio."
+              ? "Todos os chamados do condomínio."
               : "Os chamados que você abriu, mais os marcados como visíveis a todos."}
           </p>
 
@@ -288,7 +260,7 @@ export default function Chamados() {
                 <input
                   type="search"
                   className="list-toolbar-busca"
-                  placeholder="Buscar por palavra-chave (título, descrição, serviço, unidade...)"
+                  placeholder="Buscar por palavra-chave (título, descrição, categoria, unidade...)"
                   aria-label="Buscar chamados por palavra-chave"
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
@@ -330,10 +302,29 @@ export default function Chamados() {
                   onChange={(e) => setUrgenciaFiltro(e.target.value)}
                 >
                   <option value="">Todas as urgências</option>
-                  <option value="Urgente">Urgente</option>
-                  <option value="Média">Média</option>
-                  <option value="Baixa">Baixa</option>
+                  {URGENCIAS.map((u) => <option key={u} value={u}>{u}</option>)}
                 </select>
+                <select
+                  className={cs.filtroSelect}
+                  aria-label="Filtrar por categoria"
+                  value={categoriaFiltro}
+                  onChange={(e) => setCategoriaFiltro(e.target.value)}
+                >
+                  <option value="">Todas as categorias</option>
+                  {categoriasDisponiveis.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                {gerente && variasTorres && (
+                  <select
+                    className={cs.filtroSelect}
+                    aria-label="Filtrar por torre ou bloco"
+                    value={torreFiltro}
+                    onChange={(e) => setTorreFiltro(e.target.value)}
+                  >
+                    <option value="">Todas as torres</option>
+                    {torresDisponiveis.map((t) => <option key={t} value={t}>{t}</option>)}
+                    <option value="__area_comum">Área comum</option>
+                  </select>
+                )}
                 <select
                   className={cs.filtroSelect}
                   aria-label="Filtrar por status"
@@ -341,7 +332,7 @@ export default function Chamados() {
                   onChange={(e) => setStatusFiltro(e.target.value)}
                 >
                   <option value="">Todos os status</option>
-                  {statusDisponiveis.map((st) => (
+                  {STATUS_CHAMADO.map((st) => (
                     <option key={st} value={st}>{st}</option>
                   ))}
                 </select>
@@ -367,12 +358,12 @@ export default function Chamados() {
                           <th style={{ textAlign: "center" }} title="Visível a todos os condôminos">
                             <IconeGlobo />
                           </th>
-                          <th>Serviço</th>
+                          <th>Categoria</th>
                           <th>Urgência</th>
                           <th>Status</th>
-                          {gerente && <th>Unidade</th>}
-                          <th>Fornecedor</th>
-                          <th>Prazo SLA</th>
+                          <th>Local</th>
+                          {gerente && <th>Fornecedor</th>}
+                          <th>Aberto</th>
                         </tr>
                       </thead>
                     <tbody>
@@ -394,19 +385,19 @@ export default function Chamados() {
                               </span>
                             )}
                           </td>
-                          <td>{c.servico || "—"}</td>
+                          <td>{c.categoria || "—"}</td>
                           <td>
                             {c.urgencia ? <span className={classeUrgencia(c.urgencia)}>{c.urgencia}</span> : "—"}
                           </td>
                           <td className={classeStatus(c.status)}>{c.status}</td>
-                          {gerente && <td>{c.aberto_por_unidade || "—"}</td>}
-                          <td>{c.fornecedor || "—"}</td>
-                          <td>
-                            {formatDataHora(c.prazo_sla)}
-                            {slaVencido(c.prazo_sla, c.status) && (
+                          <td>{local(c)}</td>
+                          {gerente && <td>{c.fornecedor || "—"}</td>}
+                          <td title={new Date(c.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}>
+                            {tempoDesde(c.criado_em)}
+                            {estaAtrasado(c.prazo_sla, c.status) && (
                               <span className="report-vencida" style={{ marginLeft: "0.5rem", fontSize: "0.72rem" }}>
                                 <span className="legend-dot" style={{ background: "var(--danger)" }} />
-                                Vencido
+                                Atrasado
                               </span>
                             )}
                           </td>
