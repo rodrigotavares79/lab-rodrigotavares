@@ -1884,7 +1884,9 @@ body:has(.condominio-shell) .site-footer {
 
 /* Gestão de Riscos tem moldura própria (components/riscos/RiscosShell.tsx). */
 body:has(.riscos-shell) .site-header,
-body:has(.riscos-shell) .site-footer {
+body:has(.riscos-shell) .site-footer,
+body:has(.carcara-landing) .site-header,
+body:has(.carcara-landing) .site-footer {
   display: none;
 }
 
