@@ -86,7 +86,12 @@ export default function MatrizAnimada() {
               </svg>
               <div
                 className={s.dica}
-                style={{ left: `${Math.min(coluna, 3) * 20 + 4}%`, top: `${linha * 20 + 20 + (linha >= 3 ? -42 : 0)}%` }}
+                // Nas colunas da direita a dica se alinha pela direita, para
+                // não sair do cartão.
+                style={{
+                  ...(coluna >= 3 ? { right: `${(4 - coluna) * 20 + 2}%` } : { left: `${coluna * 20 + 4}%` }),
+                  top: `${linha * 20 + 20 + (linha >= 3 ? -42 : 0)}%`,
+                }}
                 role="status"
               >
                 <b>
