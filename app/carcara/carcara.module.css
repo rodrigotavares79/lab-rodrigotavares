@@ -664,6 +664,16 @@
   box-shadow: 0 20px 40px rgba(31, 26, 23, 0.08);
 }
 
+.mockTitulo {
+  margin: 0 0 0.15rem;
+  font-family: var(--marca);
+  font-weight: 400;
+  font-size: 1.3rem;
+  line-height: 1.2;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #f0ebe3;
+}
+
 .mockRotulo {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.72rem;
@@ -692,14 +702,20 @@
   text-align: center;
 }
 
-.matrizGrade {
+.matrizArea {
+  position: relative;
   flex: 1;
+}
+
+.matrizGrade {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 4px;
 }
 
-.matrizGrade span {
+/* Células: tom suave em repouso; a célula sob o cursor ganha a cor forte do
+   nível. Com foco ativo, as demais esmaecem um pouco para o realce aparecer. */
+.celula {
   aspect-ratio: 1.35;
   border-radius: 6px;
   display: flex;
@@ -707,6 +723,61 @@
   justify-content: center;
   font-weight: 700;
   color: var(--carvao);
+  cursor: default;
+  transition: background 0.35s ease, color 0.35s ease, transform 0.35s ease, box-shadow 0.35s ease, opacity 0.35s ease;
+}
+
+.celula_critico { background: #e7a3a3; }
+.celula_alto { background: #f3c79a; }
+.celula_medio { background: #f6e7b0; }
+.celula_baixo { background: #d7ebdd; }
+
+.matrizComFoco .celula:not(.celulaAtiva) {
+  opacity: 0.6;
+}
+
+.celulaAtiva {
+  transform: scale(1.08);
+  box-shadow: 0 8px 18px rgba(31, 26, 23, 0.25);
+  position: relative;
+  z-index: 1;
+}
+
+.celula_critico.celulaAtiva { background: #c9363f; color: #fff; }
+.celula_alto.celulaAtiva { background: #e07a2e; color: #fff; }
+.celula_medio.celulaAtiva { background: #e8b923; color: var(--carvao); }
+.celula_baixo.celulaAtiva { background: #4f9a69; color: #fff; }
+
+.cursor {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  transition: left 0.6s cubic-bezier(0.4, 0, 0.2, 1), top 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
+}
+
+.dica {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  background: var(--carvao);
+  color: var(--areia);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.45rem;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  transition: left 0.6s cubic-bezier(0.4, 0, 0.2, 1), top 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dica span {
+  color: var(--bico);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celula, .cursor, .dica { transition: none; }
 }
 
 .matrizEixoX {
@@ -788,6 +859,35 @@
   color: #8a1c26;
   border-radius: 999px;
   padding: 0.15rem 0.6rem;
+}
+
+/* Linha do KRI desenhada da esquerda para a direita, em ciclo; o ponto
+   vermelho aparece quando a linha chega ao fim. */
+.kriLinha {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: desenharKri 5s ease-out infinite;
+}
+
+.kriPonto {
+  opacity: 0;
+  transform-origin: 290px 28px;
+  animation: pontoKri 5s ease-out infinite;
+}
+
+@keyframes desenharKri {
+  0% { stroke-dashoffset: 1; }
+  55%, 100% { stroke-dashoffset: 0; }
+}
+
+@keyframes pontoKri {
+  0%, 52% { opacity: 0; transform: scale(0.4); }
+  60%, 100% { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kriLinha { animation: none; stroke-dashoffset: 0; }
+  .kriPonto { animation: none; opacity: 1; }
 }
 
 .kriGrafico {

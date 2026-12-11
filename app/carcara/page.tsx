@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo_Black } from "next/font/google";
 import { IconeCarcara } from "@/components/riscos/MarcaCarcara";
 import AbasPlataforma from "./AbasPlataforma";
+import MatrizAnimada from "./MatrizAnimada";
 import s from "./carcara.module.css";
 
 // Página pública de apresentação do Carcará (sem login, ver proxy.ts).
@@ -168,7 +169,7 @@ export default function PaginaCarcara() {
               </p>
             </div>
             <div className={s.cartaoMock}>
-              <MatrizIlustracao />
+              <MatrizAnimada />
             </div>
           </article>
 
@@ -183,6 +184,7 @@ export default function PaginaCarcara() {
             </div>
             <div className={s.cartaoMock}>
               <div className={s.exposicao}>
+                <h4 className={s.mockTitulo}>Exposição Financeira</h4>
                 <span className={s.mockRotulo}>Perda anual esperada · RSK-027</span>
                 <strong>R$ 412 mil</strong>
                 <div className={s.faixaPert}>
@@ -218,8 +220,8 @@ export default function PaginaCarcara() {
                   <rect x="0" y="0" width="300" height="40" fill="#fbe9ea" />
                   <rect x="0" y="40" width="300" height="35" fill="#fbf1dc" />
                   <rect x="0" y="75" width="300" height="45" fill="#e7f3ec" />
-                  <polyline points="10,98 66,92 122,84 178,70 234,52 290,28" fill="none" stroke="#1f1a17" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-                  <circle cx="290" cy="28" r="6" fill="#b42330" />
+                  <polyline className={s.kriLinha} pathLength={1} points="10,98 66,92 122,84 178,70 234,52 290,28" fill="none" stroke="#1f1a17" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" />
+                  <circle className={s.kriPonto} cx="290" cy="28" r="4.5" fill="#b42330" />
                 </svg>
                 <p className={s.kriAviso}>Revisão do risco RSK-041 antecipada para esta semana.</p>
               </div>
@@ -340,40 +342,6 @@ export default function PaginaCarcara() {
         <span>Gestão de Riscos de TI · um projeto do lab de Rodrigo Tavares</span>
         <a href="/">lab.rodrigotavares.com.br</a>
       </footer>
-    </div>
-  );
-}
-
-// Matriz 5×5 ilustrativa: cores por nível e alguns riscos posicionados.
-function MatrizIlustracao() {
-  const cor = (p: number, i: number) => {
-    const n = p * i;
-    // Mesmos tons da matriz do sistema (MatrizRiscos.module.css).
-    if (n >= 15) return "#e7a3a3";
-    if (n >= 10) return "#f3c79a";
-    if (n >= 5) return "#f6e7b0";
-    return "#d7ebdd";
-  };
-  const qtd: Record<string, number> = { "5-4": 2, "4-4": 3, "4-3": 4, "3-4": 2, "3-3": 5, "2-3": 3, "2-2": 4, "1-2": 2 };
-  return (
-    <div className={s.matriz}>
-      <span className={s.mockRotulo}>Matriz de riscos · residual</span>
-      <div className={s.matrizCorpo}>
-        <span className={s.matrizEixoY}>Probabilidade</span>
-        <div className={s.matrizGrade}>
-          {[5, 4, 3, 2, 1].map((p) =>
-            [1, 2, 3, 4, 5].map((i) => {
-              const n = qtd[`${p}-${i}`];
-              return (
-                <span key={`${p}-${i}`} style={{ background: cor(p, i) }}>
-                  {n ? n : ""}
-                </span>
-              );
-            })
-          )}
-        </div>
-      </div>
-      <span className={s.matrizEixoX}>Impacto</span>
     </div>
   );
 }
