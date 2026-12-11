@@ -49,3 +49,15 @@ export function IconeCarcara({ tamanho = 28, comFundo = true, titulo }: Props) {
     </svg>
   );
 }
+
+// Assinatura da marca no cabeçalho dos relatórios impressos (executivo e de
+// assessment): ícone + CARCARÁ + "Gestão de Riscos de TI".
+export function AssinaturaRelatorio() {
+  return (
+    <span className="report-brand report-brand-carcara">
+      <IconeCarcara tamanho={26} />
+      <span className="report-brand-nome">CARCARÁ</span>
+      <span className="report-brand-sub">Gestão de Riscos de TI</span>
+    </span>
+  );
+}

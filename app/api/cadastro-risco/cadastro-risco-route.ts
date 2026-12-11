@@ -147,9 +147,9 @@ export async function POST(request: NextRequest) {
     const html = `
       <div style="background:#fafaf9;padding:24px;font-family:Arial,Helvetica,sans-serif;">
         <div style="max-width:560px;margin:0 auto;border:1px solid #e4e2dd;border-radius:6px;overflow:hidden;">
-          <div style="background:#2b3a4a;color:#ffffff;padding:18px 24px;">
-            <div style="font-weight:700;font-size:16px;">MONSTROS S.A.</div>
-            <div style="font-size:12px;opacity:0.85;margin-top:2px;">Gestão de Riscos de TI</div>
+          <div style="background:#1f1a17;color:#f6f3ee;padding:18px 24px;border-bottom:4px solid #e8590c;">
+            <div style="font-weight:900;font-size:18px;letter-spacing:1px;">CARCAR&Aacute;</div>
+            <div style="font-size:12px;opacity:0.85;margin-top:2px;"><span style="color:#f2a541;">Gestão de Riscos de TI</span> · Monstros S.A.</div>
           </div>
           <div style="background:#ffffff;padding:24px;">
             <h2 style="font-size:17px;margin:0 0 12px;color:#1a1a18;">Risco cadastrado com sucesso</h2>
@@ -162,7 +162,7 @@ export async function POST(request: NextRequest) {
             </table>
           </div>
           <div style="background:#fafaf9;padding:14px 24px;font-size:11px;color:#6b6b66;border-top:1px solid #e4e2dd;">
-            Este é um e-mail automático do sistema de Gestão de Riscos da Monstros S.A. — não responda a esta mensagem.
+            Este é um e-mail automático do Carcará, sistema de Gestão de Riscos de TI da Monstros S.A. — não responda a esta mensagem.
           </div>
         </div>
       </div>
@@ -175,7 +175,7 @@ export async function POST(request: NextRequest) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "Gestão de Riscos <riscos@rodrigotavares.com.br>",
+        from: "Carcará · Gestão de Riscos <riscos@rodrigotavares.com.br>",
         to: [levantadoPor],
         subject: "Confirmação de Cadastro de Risco",
         html,

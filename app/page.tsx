@@ -27,7 +27,7 @@ export default function LabHome() {
           <h3>Segurança da Informação</h3>
           <p>Conteúdo e projetos em GRC, testes de segurança e conscientização.</p>
           <div className="sublist">
-            <span>→ Gestão de Riscos</span>
+            <span>→ Carcará · Gestão de Riscos</span>
             <span>→ Penteste</span>
             <span>→ Programa de Conscientização</span>
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { AssinaturaRelatorio } from "@/components/riscos/MarcaCarcara";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
@@ -124,7 +125,7 @@ export default function RelatorioAssessment() {
 
         <div className="report-header">
           <div>
-            <span className="report-brand">Rodrigo Tavares — Gestão de Riscos de TI</span>
+            <AssinaturaRelatorio />
             <h1>Relatório de Assessment de Segurança</h1>
             <div className="report-subtitle">{a.codigo} · {a.titulo}</div>
             <div className="report-subtitle">{a.tipo} · Unidade: {a.unidade ? `${a.unidade}${a.unidade_sigla ? ` (${a.unidade_sigla})` : ""}` : "não definida"}{a.localidade ? ` · Localidade: ${a.localidade}` : ""}{a.projeto ? ` · Projeto: ${a.projeto}` : ""}</div>
@@ -311,7 +312,7 @@ export default function RelatorioAssessment() {
         )}
 
         <div className="report-footer">
-          <span>{a.codigo} · {a.titulo}</span>
+          <span>Gerado pelo Carcará — Gestão de Riscos de TI · {a.codigo} · {a.titulo}</span>
           <span>{dados.previa ? "Prévia, sujeita a alteração" : `Versão aprovada em ${dataBr(a.concluido_em)}`}</span>
         </div>
       </div>

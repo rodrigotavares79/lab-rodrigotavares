@@ -1,5 +1,6 @@
 "use client";
 
+import { AssinaturaRelatorio } from "@/components/riscos/MarcaCarcara";
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import GraficoLinhas from "@/components/riscos/GraficoLinhas";
@@ -252,7 +253,7 @@ function RelatorioConteudo() {
         <div className="report-page">
           <div className="report-header">
             <div>
-              <span className="report-brand">Rodrigo Tavares — Gestão de Riscos de TI</span>
+              <AssinaturaRelatorio />
               <h1>Relatório Executivo de Riscos</h1>
               <div className="report-subtitle">{dados.consolidado ? "Portfólio: todos os riscos" : `Escopo: ${dados.projeto}`}</div>
             </div>
@@ -562,7 +563,7 @@ function RelatorioConteudo() {
           </div>
 
           <div className="report-footer">
-            <span>Gerado pelo sistema de Gestão de Riscos — lab.rodrigotavares.com.br · posição de {dataBR(dados.dataReferencia)}</span>
+            <span>Gerado pelo Carcará — Gestão de Riscos de TI · lab.rodrigotavares.com.br · posição de {dataBR(dados.dataReferencia)}</span>
             <span>Uso interno</span>
           </div>
         </div>

@@ -354,3 +354,13 @@ CSF 2.0 e ISO/IEC 27001:2022 (Anexo A), a partir do texto do risco (gatilho,
 resultado potencial, categoria e fatores). O catálogo de temas, palavras-chave
 e controles fica em `lib/conformidadeFrameworks.ts` — para ajustar o
 mapeamento, edite esse arquivo.
+
+## Gestão de Riscos — Marca Carcará
+
+O módulo Gestão de Riscos usa a marca **Carcará — Gestão de Riscos de TI**.
+
+- Ícone: `components/riscos/MarcaCarcara.tsx` (`IconeCarcara` e `AssinaturaRelatorio`) e `app/seguranca/gestao-de-riscos/icon.svg` (ícone da aba).
+- Nome em Archivo Black (variável `--font-marca`, carregada em `RiscosShell`); textos em Inter.
+- Paleta: Carvão `#1F1A17`, Urucum `#E8590C`, Bico `#F2A541`, Areia `#F6F3EE`.
+- O Urucum é só destaque de marca e navegação. Vermelho, laranja, amarelo e verde continuam reservados para a criticidade dos riscos.
+- A marca aparece na barra superior do módulo, nos títulos das abas, nos cabeçalhos e rodapés dos relatórios impressos, no Guia de uso, no menu e na home do lab e no e-mail de confirmação de cadastro.

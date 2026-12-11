@@ -40,10 +40,10 @@ export default function GuiaDeUso() {
     <>
       <section className="content-block">
         <div className="container">
-          <span className="eyebrow">Gestão de Riscos</span>
+          <span className="eyebrow">Carcará · Gestão de Riscos de TI</span>
           <h1>Guia de Uso</h1>
           <p className="lede">
-            Passo a passo de como usar o sistema de Gestão de Riscos, do cadastro de um risco até o relatório para a diretoria.
+            Passo a passo de como usar o Carcará, o sistema de Gestão de Riscos de TI, do cadastro de um risco até o relatório para a diretoria.
           </p>
 
           <div className="body wide-body">
