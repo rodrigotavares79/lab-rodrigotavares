@@ -4,15 +4,22 @@
    Condomínio, Governança de IA ou a home do lab. */
 
 .shell {
-  --rs-bg: #f4f5f7;
+  /* Marca Carcará: Carvão #1F1A17, Urucum #E8590C, Bico #F2A541,
+     Areia #F6F3EE. O Urucum é só destaque de marca e navegação; as cores
+     de criticidade (vermelho, laranja, amarelo, verde) continuam sendo as
+     únicas que falam de nível de risco. */
+  --rs-bg: #f6f3ee;
   --rs-surface: #ffffff;
-  --rs-border: #e5e7eb;
-  --rs-border-strong: #d4d7dd;
-  --rs-text: #1b2130;
-  --rs-muted: #667085;
-  --rs-topo: #1f2b40;
-  --rs-primaria: #2f4b7c;
-  --rs-primaria-tint: #e9eef7;
+  --rs-border: #e8e1d7;
+  --rs-border-strong: #ddd5cb;
+  --rs-text: #1f1a17;
+  --rs-muted: #5c534d;
+  --rs-topo: #1f1a17;
+  --rs-primaria: #1f1a17;
+  --rs-primaria-tint: #efe8de;
+  --rs-urucum: #e8590c;
+  --rs-urucum-texto: #b5470b;
+  --rs-urucum-tint: #fdeee4;
   --rs-ok: #2f7a54;
   --rs-ok-tint: #e7f3ec;
   --rs-alerta: #946200;
@@ -55,36 +62,34 @@
 .marca {
   color: #fff;
   text-decoration: none;
-  font-weight: 600;
-  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
   white-space: nowrap;
 }
 
-.marca span {
-  color: rgba(255, 255, 255, 0.6);
-  font-weight: 400;
+.marcaNome {
+  font-family: var(--font-marca), "Archivo Black", system-ui, sans-serif;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: #f6f3ee;
+}
+
+.marca:hover .marcaNome {
+  color: #fff;
 }
 
 .seloModulo {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
   font-family: var(--rs-mono);
   font-size: 0.7rem;
   letter-spacing: 0.02em;
-  color: #e8ecf4;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 4px;
-  padding: 0.25rem 0.55rem;
+  color: #f2a541;
+  border-left: 1px solid rgba(246, 243, 238, 0.25);
+  padding: 0.15rem 0 0.15rem 1rem;
   white-space: nowrap;
-}
-
-.seloPonto {
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: #7fd1a3;
 }
 
 .linkTopo {
@@ -185,7 +190,7 @@
 
 .grupoAberto .grupoBotao {
   color: var(--rs-primaria);
-  border-left-color: var(--rs-primaria);
+  border-left-color: var(--rs-urucum);
 }
 
 .grupoLado {
@@ -289,6 +294,7 @@
   background: var(--rs-primaria-tint);
   color: var(--rs-primaria);
   font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--rs-urucum);
 }
 
 .itemAtivo:hover {
