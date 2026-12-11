@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
+import { Archivo_Black } from "next/font/google";
 import s from "./riscos.module.css";
+import { IconeCarcara } from "./MarcaCarcara";
 import { ProvedorPermissoesRiscos, SemPermissao, usePerfilRiscos, type PermissoesRiscos } from "./PermissoesRiscos";
 
 // Moldura própria do módulo Gestão de Riscos: barra superior + menu lateral
@@ -12,6 +14,9 @@ import { ProvedorPermissoesRiscos, SemPermissao, usePerfilRiscos, type Permissoe
 // (globals.css), no mesmo padrão já usado pelo Gestão de Condomínio.
 
 const BASE = "/seguranca/gestao-de-riscos";
+
+// Fonte da marca Carcará (só o nome na barra superior).
+const fonteMarca = Archivo_Black({ subsets: ["latin"], weight: "400", variable: "--font-marca", display: "swap" });
 
 type Contador = "auditoriaPendentes" | "acoesAtrasadas" | "revisoesVencidas" | "semTratamento" | "aceitacoesPendentes" | "semDono" | "duplicados" | "controlesNaoAvaliados" | "acimaTolerancia" | "apetitePendente" | "krisVermelho" | "projetosPendentes" | "unidadesPendentes" | "localidadesPendentes" | "semUnidade";
 type ItemMenu = {
@@ -126,7 +131,7 @@ export default function RiscosShell({ children }: { children: React.ReactNode })
   const pathname = usePathname() || "";
   // O Relatório Executivo é uma página de impressão: abre sem a moldura.
   if (pathname.startsWith(`${BASE}/relatorio`)) {
-    return <div className="riscos-shell">{children}</div>;
+    return <div className={`riscos-shell ${fonteMarca.variable}`}>{children}</div>;
   }
   return (
     <ProvedorPermissoesRiscos>
@@ -219,7 +224,7 @@ function Moldura({ pathname, children }: { pathname: string; children: React.Rea
   }
 
   return (
-    <div className={`riscos-shell ${s.shell}`}>
+    <div className={`riscos-shell ${s.shell} ${fonteMarca.variable}`}>
       <header className={s.topo}>
         <div className={s.topoEsquerda}>
           <button
@@ -233,13 +238,11 @@ function Moldura({ pathname, children }: { pathname: string; children: React.Rea
             <span />
             <span />
           </button>
-          <a href="/" className={s.marca}>
-            Rodrigo Tavares <span>/ lab</span>
+          <a href={BASE} className={s.marca} aria-label="Carcará — Gestão de Riscos de TI, ir para o início">
+            <IconeCarcara tamanho={30} />
+            <span className={s.marcaNome}>CARCARÁ</span>
           </a>
-          <span className={s.seloModulo}>
-            <span className={s.seloPonto} aria-hidden="true" />
-            Gestão de Riscos
-          </span>
+          <span className={s.seloModulo}>Gestão de Riscos de TI</span>
         </div>
         <div className={s.topoDireita}>
           {perfil.carregado && perfil.rotulo && (
