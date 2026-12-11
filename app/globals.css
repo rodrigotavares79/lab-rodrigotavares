@@ -1651,6 +1651,44 @@ h1, h2, h3 {
   font-size: 0.85rem;
 }
 
+/* Marca Carcará nos relatórios do Gestão de Riscos (Carvão #1F1A17,
+   Urucum #E8590C, Bico #F2A541). */
+.report-header .report-brand-carcara {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.report-brand-carcara svg {
+  flex: none;
+}
+
+.report-brand-carcara .report-brand-nome {
+  font-family: var(--font-marca), "Archivo Black", system-ui, sans-serif;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  color: #1f1a17;
+}
+
+.report-brand-carcara .report-brand-sub {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  border-left: 1px solid var(--border);
+  padding-left: 0.5rem;
+}
+
+.riscos-shell .report-header {
+  border-bottom-color: #e8590c;
+}
+
+.riscos-shell .report-section h2 {
+  color: #1f1a17;
+}
+
 .report-section {
   margin-bottom: 2.25rem;
 }
