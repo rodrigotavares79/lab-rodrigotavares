@@ -239,7 +239,7 @@ function Moldura({ pathname, children }: { pathname: string; children: React.Rea
             <span />
           </button>
           <a href={BASE} className={s.marca} aria-label="Carcará — Gestão de Riscos de TI, ir para o início">
-            <IconeCarcara tamanho={30} />
+            <IconeCarcara tamanho={32} />
             <span className={s.marcaNome}>CARCARÁ</span>
           </a>
           <span className={s.seloModulo}>Gestão de Riscos de TI</span>
